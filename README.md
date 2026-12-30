@@ -1,0 +1,36 @@
+# Drift
+
+[Download Drift for Android](https://github.com/InstantAxtion/Drift/releases/latest/download/Drift.apk) · [All releases](https://github.com/InstantAxtion/Drift/releases)
+
+Drift is a small external video player for Android 8 and later. It runs independently of Stremio and TorBox. Sign in to GitHub with access to this private repository to download the APK.
+
+## Play a video
+
+1. Open the APK on your phone and select **Install**. If Android prompts you, allow installation from the app you used to open this APK. You can turn that permission off after installing.
+2. In Stremio, select the external player option in playback settings, or use the external player button while watching. Choose **Drift** when Android asks. If a different player opens automatically, clear that app’s defaults in Android settings.
+3. Go Home for picture-in-picture on supported phones. You can also tap the small window icon in the player. To enable the Android permission, look under **Settings → Apps → Special app access → Picture-in-picture → Drift**.
+4. Lock the phone to keep listening. Android media controls let you pause and resume. Back or the back arrow closes playback. If the stream comes from Stremio’s local server, leave Stremio running.
+
+The three playback switches start enabled. **Play during calls** allows audio to mix with other apps and keeps Drift from pausing itself on audio focus loss. The phone, a Bluetooth headset, or the call app can still mute or interrupt media. Headphone disconnection pauses playback to avoid unexpected speaker audio.
+
+## Save an episode
+
+While a direct video is playing, tap the picture, then the download arrow. Confirm the name and tap **Download**. Drift requests the whole file from the beginning through Android Download Manager. Wi-Fi only is selected by default. Streaming while downloading can use extra bandwidth.
+
+Open **Drift → Downloads** to check progress or play completed videos. The files live in **Downloads/Drift**. **Open file** also works for videos saved from TorBox or another app. Only save videos you have permission to download.
+
+A direct file URL must stay active until the transfer finishes. Live streams, HLS and DASH playlists, protected video, and links requiring additional authentication may be unavailable for download. Playback depends on device codec support. Keep private links confidential. The system download service receives the URL for each download you confirm.
+
+## When a network blocks streaming
+
+Drift receives a link after Stremio finds a stream. It cannot load a blocked catalog or change a network’s policies. To watch without Wi-Fi or mobile data, save a permitted video at home, check that it plays from **Downloads** in airplane mode, then take it with you. A TorBox dashboard or sign-in page is not a direct video URL.
+
+## Build and test
+
+Use JDK 17 and the Android SDK for API 35 with Build Tools 35.0.0. Set ANDROID_HOME or create local.properties. Run the following from the project root.
+
+```sh
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+```
+
+The unsigned APK is under app/build/outputs/apk/release. Sign releases with the original private Android signing key using apksigner. Keep that key and its password outside Git. Debug builds use a different signing key.
