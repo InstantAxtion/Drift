@@ -73,7 +73,7 @@ public final class DownloadsActivity extends Activity {
             empty.setBackground(u.surface(PANEL,22));
             empty.addView(u.icon(DOWNLOAD,LILAC,40),u.lp(60,60));
             u.gap(empty,16);
-            empty.addView(u.text("No downloads yet",21,WHITE,true));
+            empty.addView(u.text("No downloads yet",21,WHITE,true),u.lp(WRAP,WRAP));
             u.gap(empty,12);
             TextView hint=u.text("Tap the download arrow while a direct video is playing. Your saved files will appear here for offline playback.",15,MUTED,false);
             hint.setGravity(Gravity.CENTER);

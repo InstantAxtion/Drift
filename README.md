@@ -13,6 +13,16 @@ Drift is a small external video player for Android 8 and later. It runs independ
 
 The three playback switches start enabled. **Play during calls** allows audio to mix with other apps and keeps Drift from pausing itself on audio focus loss. The phone, a Bluetooth headset, or the call app can still mute or interrupt media. Headphone disconnection pauses playback to avoid unexpected speaker audio.
 
+## Use the repeating timer in version 2
+
+- **Timer only** works on its own. Pick **Vibrate only** or **Ring + vibrate**, then tap **Start timer**.
+- **Player + timer** opens automatically from Stremio. Tap the video, then **Timer off** to choose a mode and turn it on. Leave it off for uninterrupted playback.
+- Allow notifications so the countdown and **Pause**, **Resume** and **Stop** controls are available outside Drift. If Android asks for **Alarms and reminders**, grant it for precise timing.
+- Every 12 minutes, five strong pulses last about three seconds. A playing Drift video pauses for the alert and resumes afterward. A paused video stays paused. The timer runs until you stop it, including after you close a video. Restart the timer after rebooting the phone.
+- Drift requests maximum vibration amplitude and full alert gain. Actual intensity depends on the hardware and Android settings. Adjust **Alarm volume** on the phone before testing. Do Not Disturb and active calls can affect alerts.
+
+Tap **Check for updates** on the home screen for the latest GitHub release. Open the APK from the release description and choose **Update**. You can install version 2 over version 1.
+
 ## Save an episode
 
 While a direct video is playing, tap the picture, then the download arrow. Confirm the name and tap **Download**. Drift requests the whole file from the beginning through Android Download Manager. Wi-Fi only is selected by default. Streaming while downloading can use extra bandwidth.

@@ -30,6 +30,18 @@ public final class PlayerActivity extends Activity {
     private TextView title,explanation;
     private View download;
     private VideoDownload downloads;
+    private TimerControls timerControls;
+    private TextView timerLabel;
+    private final Runnable tick=new Runnable() {
+        @Override public void run() {
+            refreshTimer();
+            timerLabel.postDelayed(this,750);
+        }
+    };
+    private void refreshTimer(){
+        IntervalTimer timer=timerControls.timer;
+        timerLabel.setText(timer.running()?IntervalTimer.clock(timer.remaining()):timer.paused()?"Paused":"Timer off");
+    }
     private Source source;
     private ListenableFuture<MediaController> future;
     private MediaController controller;
@@ -147,6 +159,15 @@ public final class PlayerActivity extends Activity {
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setSingleLine();
         toolbar.addView(title,u.grow());
+        timerControls=new TimerControls(this,this::refreshTimer);
+        LinearLayout timerButton=u.row();
+        u.pad(timerButton,9,7);
+        timerButton.addView(u.icon(TimerControls.TIMER,LILAC,18),u.lp(19,22));
+        u.gap(timerButton,6);
+        timerLabel=u.text("Timer off",13,WHITE,true);
+        timerButton.addView(timerLabel);
+        u.action(timerButton,0xd52d293f,25,v->timerControls.showPlayerOptions());
+        toolbar.addView(timerButton,u.lp(WRAP,44));
         download=u.tool("Download video",DOWNLOAD,v->downloads.confirm(source,controller));
         download.setVisibility(View.GONE);
         toolbar.addView(download,u.lp(48,48));
@@ -158,7 +179,7 @@ public final class PlayerActivity extends Activity {
         error.setGravity(Gravity.CENTER);
         u.pad(error,24,10);
         error.setBackgroundColor(BG);
-        error.addView(u.text("Can’t play this video",22,WHITE,true));
+        error.addView(u.text("Can’t play this video",22,WHITE,true),u.lp(WRAP,WRAP));
         u.gap(error,12);
         explanation=u.text("",15,MUTED,false);
         explanation.setGravity(Gravity.CENTER);
@@ -235,6 +256,7 @@ public final class PlayerActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         started=true;
+        tick.run();
         video.onResume();
         if(controller!=null) attach();
     }
@@ -244,6 +266,7 @@ public final class PlayerActivity extends Activity {
     }
     @Override protected void onStop() {
         started=false;
+        timerLabel.removeCallbacks(tick);
         video.onPause();
         video.setPlayer(null);
         if(controller!=null&&!Settings.enabled(this,Settings.BACKGROUND)&&!isChangingConfigurations()) controller.pause();
@@ -256,7 +279,8 @@ public final class PlayerActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(request,permissions,results);
-        downloads.permissionResult(request,results);
+        if(request==TimerControls.NOTIFICATIONS)timerControls.start();
+        else downloads.permissionResult(request,results);
     }
     @Override public void onBackPressed(){ close(); }
     private void close() {

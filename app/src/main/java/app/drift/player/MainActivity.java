@@ -15,6 +15,14 @@ import static app.drift.player.Ui.*;
 
 public final class MainActivity extends Activity {
     private Ui u;
+    private TextView timerStatus;
+    private IntervalTimer timer;
+    private final Runnable updateTimer=new Runnable() {
+        @Override public void run() {
+            timerStatus.setText(timer.active()?(timer.paused()?"Paused  ·  ":"Next alert  ·  ")+IntervalTimer.clock(timer.remaining()):"Repeats every 12 minutes");
+            timerStatus.postDelayed(this,750);
+        }
+    };
     private static final int OPEN_FILE=10;
 
     @Override protected void onCreate(Bundle state) {
@@ -46,7 +54,22 @@ public final class MainActivity extends Activity {
         u.gap(files,12);
         files.addView(u.button("Open file",FILE,false,v->pickFile()),u.grow());
         page.addView(files,u.lp(MATCH,WRAP));
-        u.gap(page,17);
+        u.gap(page,13);
+        timer=new IntervalTimer(this);
+        LinearLayout timerRow=u.row();
+        u.pad(timerRow,17,14);
+        timerRow.addView(u.icon(TimerControls.TIMER,LILAC,25),u.lp(26,30));
+        u.gap(timerRow,15);
+        LinearLayout timerTitle=u.column();
+        timerTitle.addView(u.text("Timer only",17,WHITE,true));
+        u.gap(timerTitle,4);
+        timerStatus=u.text("",13,MUTED,false);
+        timerTitle.addView(timerStatus);
+        timerRow.addView(timerTitle,u.grow());
+        timerRow.addView(u.icon(RIGHT,LILAC,20),u.lp(24,24));
+        u.action(timerRow,PANEL,17,v->startActivity(new Intent(this,TimerActivity.class)));
+        page.addView(timerRow,u.lp(MATCH,WRAP));
+        u.gap(page,11);
         LinearLayout heading=u.row();
         heading.addView(u.text("Playback",20,WHITE,true),u.grow());
         heading.addView(u.tool("Playback help",INFO,v->help()),u.lp(48,48));
@@ -61,6 +84,28 @@ public final class MainActivity extends Activity {
         line(options);
         option(options,CALL,"Play during calls","Android may mute the audio",Settings.MIX,true);
         page.addView(options,u.lp(MATCH,WRAP));
+        u.gap(page,15);
+        LinearLayout update=u.row();
+        u.pad(update,14,12);
+        update.addView(u.icon("M20 11A8 8 0 1 0 19 16M20 5V11H14",LILAC,20),u.lp(25,25));
+        u.gap(update,10);
+        update.addView(u.text("Check for updates",15,LILAC,true),u.grow());
+        update.addView(u.text("v2.0",14,MUTED,false));
+        u.gap(update,9);
+        update.addView(u.icon(OUT,MUTED,17),u.lp(20,20));
+        u.action(update,Color.TRANSPARENT,16,v->{
+            try {startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/InstantAxtion/Drift/releases/latest")));}
+            catch(ActivityNotFoundException e){u.toast("Open github.com/InstantAxtion/Drift/releases/latest in a browser.");}
+        });
+        page.addView(update,u.lp(MATCH,WRAP));
+    }
+    @Override protected void onStart(){
+        super.onStart();
+        updateTimer.run();
+    }
+    @Override protected void onStop(){
+        timerStatus.removeCallbacks(updateTimer);
+        super.onStop();
     }
     private void hero(LinearLayout page) {
         FrameLayout card=new FrameLayout(this);
@@ -84,17 +129,17 @@ public final class MainActivity extends Activity {
         LinearLayout body=u.column();
         body.setGravity(Gravity.CENTER_VERTICAL);
         u.pad(body,21,24);
-        TextView headline=u.text("Ready to play",26,WHITE,true);
+        TextView headline=u.text("Player + timer",25,WHITE,true);
         headline.setLetterSpacing(-.027f);
         headline.setTypeface(Typeface.DEFAULT_BOLD);
         body.addView(headline);
         u.gap(body,9);
-        TextView lead=u.text("Choose Drift as your\nexternal player in Stremio.",14,0xffe2deef,false);
+        TextView lead=u.text("Choose Drift in Stremio.\nThe timer is optional.",14,0xffe2deef,false);
         lead.setLineSpacing(0,1.24f);
         body.addView(lead);
-        u.gap(body,24);
+        u.gap(body,18);
         body.addView(u.button("Open Stremio",OUT,true,v->launchStremio()),u.lp(WRAP,WRAP));
-        card.setMinimumHeight(u.d(243));
+        card.setMinimumHeight(u.d(218));
         card.addView(body,new FrameLayout.LayoutParams(MATCH,WRAP,Gravity.CENTER_VERTICAL));
         page.addView(card,u.lp(MATCH,WRAP));
     }
@@ -189,6 +234,6 @@ public final class MainActivity extends Activity {
         }
     }
     private void help() {
-        u.info("Playing with Drift","In Stremio, select an external player in the playback settings, or use the external player icon while watching. Choose Drift when Android asks.\n\nGo Home for a floating player. Lock your phone to keep listening. Back closes the video.\n\nPlay during calls lets audio mix with other apps. Your device or call app can still mute media.\n\nTo watch offline, tap the download arrow during playback. Direct video files can be saved. Live streams and playlists need a connection.");
+        u.info("Playing with Drift","In Stremio, select an external player in the playback settings, or use the external player icon while watching. Choose Drift when Android asks.\n\nTap Timer off in the player to start a repeating 12-minute alert. You can also start it from Timer only and stop it in notifications.\n\nGo Home for a floating player. Lock your phone to keep listening. Back closes the video.\n\nPlay during calls lets audio mix with other apps. Your device or call app can still mute media.\n\nTo watch offline, tap the download arrow during playback. Direct video files can be saved. Live streams and playlists need a connection.");
     }
 }

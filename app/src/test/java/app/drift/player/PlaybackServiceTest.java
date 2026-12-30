@@ -34,6 +34,14 @@ public class PlaybackServiceTest {
                 assertEquals(1,player.getMediaItemCount());
                 assertEquals("Test video",player.getCurrentMediaItem().mediaMetadata.title);
                 assertTrue(player.getPlayWhenReady());
+                Runnable resume=PlaybackService.holdForAlert();
+                assertFalse(player.getPlayWhenReady());
+                resume.run();
+                assertTrue(player.getPlayWhenReady());
+                player.pause();
+                PlaybackService.holdForAlert().run();
+                assertFalse(player.getPlayWhenReady());
+                player.play();
                 activity.pause().stop();
                 assertTrue(player.getPlayWhenReady());
             }

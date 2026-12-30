@@ -13,6 +13,8 @@ import androidx.media3.session.MediaSessionService;
 
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public final class PlaybackService extends MediaSessionService {
+    // Receiver and service both run on the main thread in the app process.
+    private static PlaybackService active;
     private MediaSession session;
     private ExoPlayer player;
     private final SharedPreferences.OnSharedPreferenceChangeListener listener=(prefs,key)->{
@@ -44,6 +46,31 @@ public final class PlaybackService extends MediaSessionService {
                                 .build();
                     }
                 }).build();
+        active=this;
+    }
+    static Runnable holdForAlert() {
+        PlaybackService service=active;
+        if(service==null) return ()->{};
+        Player player=service.player;
+        if(!player.getPlayWhenReady()||player.getPlaybackState()==Player.STATE_ENDED
+                ||player.getPlaybackState()==Player.STATE_IDLE) return ()->{};
+        var item=player.getCurrentMediaItem();
+        player.pause();
+        // Never restart a different episode or override manual playback changes.
+        class Hold implements Player.Listener,Runnable {
+            boolean changed;
+            @Override public void onPlayWhenReadyChanged(boolean ready,int reason) { if(ready)changed=true; }
+            @Override public void run() {
+                if(active!=service) return;
+                player.removeListener(this);
+                if(!changed&&item!=null&&item.equals(player.getCurrentMediaItem())
+                        &&player.getPlaybackState()!=Player.STATE_IDLE&&player.getPlaybackState()!=Player.STATE_ENDED)
+                    player.play();
+            }
+        }
+        Hold hold=new Hold();
+        player.addListener(hold);
+        return hold;
     }
     private void applyAudioPolicy() {
         // In mixing mode Drift never requests exclusive focus or reacts to transient focus loss.
@@ -59,6 +86,7 @@ public final class PlaybackService extends MediaSessionService {
         }
     }
     @Override public void onDestroy() {
+        if(active==this)active=null;
         Settings.preferences(this).unregisterOnSharedPreferenceChangeListener(listener);
         if(session!=null) { player.release();session.release();session=null; }
         super.onDestroy();

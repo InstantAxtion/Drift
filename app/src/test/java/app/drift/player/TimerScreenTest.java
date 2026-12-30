@@ -1,0 +1,72 @@
+package app.drift.player;
+
+import android.Manifest;
+import android.app.*;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+import java.io.*;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.*;
+import org.robolectric.annotation.*;
+import static org.junit.Assert.*;
+import static org.robolectric.Shadows.shadowOf;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=33,qualifiers="w390dp-h840dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class TimerScreenTest {
+    private View find(View root,String label) {
+        if(root instanceof TextView tv&&label.contentEquals(tv.getText()))return root;
+        if(root instanceof ViewGroup group) {
+            for(int i=0;i<group.getChildCount();i++){
+                View result=find(group.getChildAt(i),label);
+                if(result!=null)return result;
+            }
+        }
+        return null;
+    }
+    private void click(View root,String label) {
+        View v=find(root,label);
+        assertNotNull(label,v);
+        while(!v.isClickable())v=(View)v.getParent();
+        v.performClick();
+    }
+    @Test public void timerRunsWithoutVideoAndOpensLatestRelease() throws Exception {
+        Application app=RuntimeEnvironment.getApplication();
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS);
+        shadowOf(app.getSystemService(AlarmManager.class)).setCanScheduleExactAlarms(true);
+        try(var home=Robolectric.buildActivity(MainActivity.class).setup()){
+            View root=home.get().getWindow().getDecorView();
+            click(root,"Check for updates");
+            assertEquals("https://github.com/InstantAxtion/Drift/releases/latest",shadowOf(home.get()).getNextStartedActivity().getDataString());
+            click(root,"Timer only");
+            assertEquals(TimerActivity.class.getName(),shadowOf(home.get()).getNextStartedActivity().getComponent().getClassName());
+        }
+        try(var screen=Robolectric.buildActivity(TimerActivity.class).setup()){
+            View root=screen.get().getWindow().getDecorView();
+            IntervalTimer timer=new IntervalTimer(app);
+            click(root,"Ring + vibrate");
+            root.jumpDrawablesToCurrentState();
+            assertTrue(timer.ring());
+            click(root,"Start timer");
+            assertTrue(timer.running());
+            root.measure(View.MeasureSpec.makeMeasureSpec(780,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(1680,View.MeasureSpec.EXACTLY));
+            root.layout(0,0,780,1680);
+            Bitmap result=Bitmap.createBitmap(780,1680,Bitmap.Config.ARGB_8888);
+            root.draw(new Canvas(result));
+            File output=new File("build/reports/drift-timer.png");
+            output.getParentFile().mkdirs();
+            try(FileOutputStream file=new FileOutputStream(output)) {result.compress(Bitmap.CompressFormat.PNG,100,file);}
+            click(root,"Pause");
+            assertTrue(timer.paused());
+            click(root,"Resume");
+            assertTrue(timer.running());
+            click(root,"Stop");
+            assertFalse(timer.active());
+        }
+    }
+}
