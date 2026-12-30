@@ -32,12 +32,7 @@ public final class PlayerActivity extends Activity {
     private VideoDownload downloads;
     private TimerControls timerControls;
     private TextView timerLabel;
-    private final Runnable tick=new Runnable() {
-        @Override public void run() {
-            refreshTimer();
-            timerLabel.postDelayed(this,750);
-        }
-    };
+    private TimerDisplay timerDisplay;
     private void refreshTimer(){
         IntervalTimer timer=timerControls.timer;
         timerLabel.setText(timer.running()?IntervalTimer.clock(timer.remaining()):timer.paused()?"Paused":"Timer off");
@@ -150,7 +145,12 @@ public final class PlayerActivity extends Activity {
         video.setFullscreenButtonClickListener(fullscreen->setRequestedOrientation(fullscreen?
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
         DefaultTimeBar bar=video.findViewById(androidx.media3.ui.R.id.exo_progress);
-        if(bar!=null) {bar.setPlayedColor(LILAC);bar.setScrubberColor(LILAC);}
+        if(bar!=null) {
+            bar.setPlayedColor(LILAC);
+            bar.setScrubberColor(LILAC);
+            bar.setOnTouchListener(new SeekGesture(bar));
+        }
+        View controls=video.findViewById(androidx.media3.ui.R.id.exo_controller);
         frame.addView(video,new FrameLayout.LayoutParams(MATCH,MATCH));
         toolbar=u.row();
         u.pad(toolbar,5,5);
@@ -159,7 +159,8 @@ public final class PlayerActivity extends Activity {
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setSingleLine();
         toolbar.addView(title,u.grow());
-        timerControls=new TimerControls(this,this::refreshTimer);
+        timerControls=new TimerControls(this);
+        timerDisplay=new TimerDisplay(timerControls.timer,this::refreshTimer);
         LinearLayout timerButton=u.row();
         u.pad(timerButton,9,7);
         timerButton.addView(u.icon(TimerControls.TIMER,LILAC,18),u.lp(19,22));
@@ -199,6 +200,14 @@ public final class PlayerActivity extends Activity {
         ViewCompat.setOnApplyWindowInsetsListener(frame,(view,insets)->{
             androidx.core.graphics.Insets cutout=insets.getInsets(WindowInsetsCompat.Type.displayCutout());
             view.setPadding(cutout.left,cutout.top,cutout.right,cutout.bottom);
+            // Reserve the navigation edge even in immersive mode. Only move the
+            // controls, so the video itself still fills the screen.
+            if(controls!=null) {
+                int bottom=insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars()
+                        |WindowInsetsCompat.Type.mandatorySystemGestures()).bottom;
+                int clearance=Math.max(u.d(24),bottom)-cutout.bottom;
+                controls.setPadding(0,0,0,Math.max(0,clearance));
+            }
             return insets;
         });
         setContentView(frame);
@@ -256,7 +265,7 @@ public final class PlayerActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         started=true;
-        tick.run();
+        timerDisplay.start();
         video.onResume();
         if(controller!=null) attach();
     }
@@ -266,7 +275,7 @@ public final class PlayerActivity extends Activity {
     }
     @Override protected void onStop() {
         started=false;
-        timerLabel.removeCallbacks(tick);
+        timerDisplay.stop();
         video.onPause();
         video.setPlayer(null);
         if(controller!=null&&!Settings.enabled(this,Settings.BACKGROUND)&&!isChangingConfigurations()) controller.pause();

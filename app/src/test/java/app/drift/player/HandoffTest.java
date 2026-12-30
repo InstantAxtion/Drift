@@ -64,6 +64,14 @@ public class HandoffTest {
             File output=new File("build/reports/drift-home.png");
             output.getParentFile().mkdirs();
             try(FileOutputStream file=new FileOutputStream(output)) {result.compress(Bitmap.CompressFormat.PNG,100,file);}
+            assertTrue(findSwitches(root).isEmpty());
+            screen.findViewById(R.id.open_settings).performClick();
+            assertEquals(SettingsActivity.class.getName(),shadowOf(screen).getNextStartedActivity().getComponent().getClassName());
+        }
+        try(var settings=Robolectric.buildActivity(SettingsActivity.class).setup()){
+            SettingsActivity screen=settings.get();
+            View root=screen.getWindow().getDecorView();
+            assertEquals(3,findSwitches(root).size());
             assertTrue(Settings.enabled(screen,Settings.BACKGROUND));
             assertTrue(Settings.enabled(screen,Settings.PIP));
             assertTrue(Settings.enabled(screen,Settings.MIX));

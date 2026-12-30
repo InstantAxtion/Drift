@@ -41,10 +41,18 @@ public class TimerScreenTest {
         shadowOf(app.getSystemService(AlarmManager.class)).setCanScheduleExactAlarms(true);
         try(var home=Robolectric.buildActivity(MainActivity.class).setup()){
             View root=home.get().getWindow().getDecorView();
-            click(root,"Check for updates");
-            assertEquals("https://github.com/InstantAxtion/Drift/releases/latest",shadowOf(home.get()).getNextStartedActivity().getDataString());
+            assertNull(find(root,"Check for updates"));
+            assertNotNull(find(root,"Open Stremio"));
+            assertNotNull(find(root,"Open file"));
+            assertNotNull(find(root,"Open link"));
+            click(root,"Downloads");
+            assertEquals(DownloadsActivity.class.getName(),shadowOf(home.get()).getNextStartedActivity().getComponent().getClassName());
             click(root,"Timer only");
             assertEquals(TimerActivity.class.getName(),shadowOf(home.get()).getNextStartedActivity().getComponent().getClassName());
+        }
+        try(var settings=Robolectric.buildActivity(SettingsActivity.class).setup()){
+            click(settings.get().getWindow().getDecorView(),"Check for updates");
+            assertEquals("https://github.com/InstantAxtion/Drift/releases/latest",shadowOf(settings.get()).getNextStartedActivity().getDataString());
         }
         try(var screen=Robolectric.buildActivity(TimerActivity.class).setup()){
             View root=screen.get().getWindow().getDecorView();

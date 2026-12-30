@@ -11,9 +11,11 @@ Drift is a small external video player for Android 8 and later. It runs independ
 3. Go Home for picture-in-picture on supported phones. You can also tap the small window icon in the player. To enable the Android permission, look under **Settings → Apps → Special app access → Picture-in-picture → Drift**.
 4. Lock the phone to keep listening. Android media controls let you pause and resume. Back or the back arrow closes playback. If the stream comes from Stremio’s local server, leave Stremio running.
 
-The three playback switches start enabled. **Play during calls** allows audio to mix with other apps and keeps Drift from pausing itself on audio focus loss. The phone, a Bluetooth headset, or the call app can still mute or interrupt media. Headphone disconnection pauses playback to avoid unexpected speaker audio.
+To seek, drag sideways on the timeline. A tap or a swipe up toward the Android navigation controls leaves your position alone. The ten-second skip buttons still work.
 
-## Use the repeating timer in version 2
+Open the **Settings** gear for playback, help and app updates. The three playback switches start enabled. **Play during calls** allows audio to mix with other apps and keeps Drift from pausing itself on audio focus loss. The phone, a Bluetooth headset, or the call app can still mute or interrupt media. Headphone disconnection pauses playback to avoid unexpected speaker audio.
+
+## Use the repeating timer
 
 - **Timer only** works on its own. Pick **Vibrate only** or **Ring + vibrate**, then tap **Start timer**.
 - **Player + timer** opens automatically from Stremio. Tap the video, then **Timer off** to choose a mode and turn it on. Leave it off for uninterrupted playback.
@@ -21,7 +23,9 @@ The three playback switches start enabled. **Play during calls** allows audio to
 - Every 12 minutes, five strong pulses last about three seconds. A playing Drift video pauses for the alert and resumes afterward. A paused video stays paused. The timer runs until you stop it, including after you close a video. Restart the timer after rebooting the phone.
 - Drift requests maximum vibration amplitude and full alert gain. Actual intensity depends on the hardware and Android settings. Adjust **Alarm volume** on the phone before testing. Do Not Disturb and active calls can affect alerts.
 
-Tap **Check for updates** on the home screen for the latest GitHub release. Open the APK from the release description and choose **Update**. You can install version 2 over version 1.
+The large countdown is the main part of the notification. Expand it to see the alert mode and controls. The timer follows elapsed time through screen lock and uses the original start time to schedule each 12-minute interval. A delayed alarm does not shift all later alerts. Android can still delay actual delivery under power restrictions.
+
+Tap **Settings → Check for updates** for the latest GitHub release. Open the APK from the release description and choose **Update**. You can install this version over earlier Drift releases.
 
 ## Save an episode
 

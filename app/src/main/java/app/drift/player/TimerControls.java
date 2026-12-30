@@ -20,19 +20,16 @@ final class TimerControls {
     final IntervalTimer timer;
     private final Ui u;
     private final Activity host;
-    private final Runnable refresh;
 
-    TimerControls(Activity activity,Runnable refresh) {
+    TimerControls(Activity activity) {
         host=activity;
         u=new Ui(activity);
-        this.refresh=refresh;
         timer=new IntervalTimer(activity);
     }
     void toggle(){
         if(timer.running()){
             timer.pause();
             TimerReceiver.silence();
-            refresh.run();
             return;
         }
         if(!timer.precise()) {
@@ -49,7 +46,6 @@ final class TimerControls {
     void start(){
         try {
             timer.start();
-            refresh.run();
         } catch(SecurityException ex){u.toast("Allow alarms and reminders in Android settings.");return;}
         if(!timer.notificationsAllowed()) {
             u.show(new AlertDialog.Builder(host).setTitle("Timer is running")
@@ -67,7 +63,6 @@ final class TimerControls {
     void stop(){
         timer.stop();
         TimerReceiver.silence();
-        refresh.run();
     }
     RadioGroup sounds(){
         RadioGroup choices=new RadioGroup(host);

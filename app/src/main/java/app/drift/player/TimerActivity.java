@@ -14,16 +14,12 @@ public final class TimerActivity extends Activity {
     private View dial;
     private LinearLayout buttons;
     private String lastState="";
-    private final Runnable tick=new Runnable(){
-        @Override public void run() {
-            render();
-            time.postDelayed(this,500);
-        }
-    };
+    private TimerDisplay timerDisplay;
     @Override public void onCreate(Bundle savedState){
         super.onCreate(savedState);
         u=new Ui(this);
-        controls=new TimerControls(this,this::render);
+        controls=new TimerControls(this);
+        timerDisplay=new TimerDisplay(controls.timer,this::render);
         LinearLayout page=u.screen();
         LinearLayout header=u.row();
         header.addView(u.tool("Back",BACK,v->finish()),u.lp(48,48));
@@ -99,7 +95,7 @@ public final class TimerActivity extends Activity {
         super.onRequestPermissionsResult(request,permissions,results);
         if(request==TimerControls.NOTIFICATIONS)controls.start();
     }
-    @Override protected void onStart(){super.onStart();tick.run();}
+    @Override protected void onStart(){super.onStart();timerDisplay.start();}
     @Override protected void onResume(){super.onResume();controls.timer.post();}
-    @Override protected void onStop(){time.removeCallbacks(tick);super.onStop();}
+    @Override protected void onStop(){timerDisplay.stop();super.onStop();}
 }

@@ -5,9 +5,14 @@ import android.content.*;
 import android.os.Build;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.util.TypedValue;
+import android.view.View;
+import android.widget.RemoteViews;
 import java.util.Locale;
 
 final class IntervalTimer {
+    // Round up partial seconds on all surfaces. Only the display uses this offset.
+    private static final long ROUND_UP_MS=999L;
     static final long PERIOD=12*60*1000L;
     static final String FIRE="drift.FIRE", STOP="drift.STOP", PAUSE="drift.PAUSE", RESUME="drift.CONTINUE";
     private static final String CHANNEL="interval_timer";
@@ -27,6 +32,12 @@ final class IntervalTimer {
             prefs.edit().remove("until").remove("remaining").putInt("boot",boot).apply();
         }
     }
+    void observe(SharedPreferences.OnSharedPreferenceChangeListener listener) {
+        prefs.registerOnSharedPreferenceChangeListener(listener);
+    }
+    void unobserve(SharedPreferences.OnSharedPreferenceChangeListener listener) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener);
+    }
     boolean running(){return deadline()>0;}
     boolean paused(){return prefs.contains("remaining");}
     boolean active(){return running()||paused();}
@@ -40,7 +51,7 @@ final class IntervalTimer {
         return running()?Math.max(0,deadline()-SystemClock.elapsedRealtime()):prefs.getLong("remaining",PERIOD);
     }
     static String clock(long millis){
-        long seconds=(Math.max(0,millis)+999)/1000;
+        long seconds=(Math.max(0,millis)+ROUND_UP_MS)/1000;
         return String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60);
     }
     static long next(long due,long now) {
@@ -82,6 +93,27 @@ final class IntervalTimer {
         schedule(next(due,now));
         return true;
     }
+    private RemoteViews countdownView(boolean expanded) {
+        RemoteViews row=new RemoteViews(context.getPackageName(),R.layout.notification_timer);
+        boolean live=running();
+        // System UI ticks the primary clock against the same monotonic deadline as
+        // AlarmManager, even when Drift is closed. Never repost once per second.
+        row.setChronometerCountDown(R.id.countdown,true);
+        // Android Chronometer truncates partial seconds. The alarm still fires at deadline().
+        row.setChronometer(R.id.countdown,deadline()+ROUND_UP_MS,null,live);
+        row.setViewVisibility(R.id.countdown,live?View.VISIBLE:View.GONE);
+        row.setViewVisibility(R.id.paused_time,live?View.GONE:View.VISIBLE);
+        if(!live)row.setTextViewText(R.id.paused_time,clock(remaining()));
+        row.setTextViewText(R.id.timer_state,live?"Next alert":"Paused");
+        row.setViewVisibility(R.id.alert_type,expanded?View.VISIBLE:View.GONE);
+        if(expanded) {
+            row.setTextViewText(R.id.alert_type,ring()?"Ring + vibrate":"Vibrate only");
+            row.setTextViewTextSize(R.id.countdown,TypedValue.COMPLEX_UNIT_SP,38);
+            row.setTextViewTextSize(R.id.paused_time,TypedValue.COMPLEX_UNIT_SP,38);
+        }
+        return row;
+    }
+
     void post(){
         if(!active()) return;
         NotificationChannel channel=new NotificationChannel(CHANNEL,"12-minute timer",NotificationManager.IMPORTANCE_LOW);
@@ -94,10 +126,12 @@ final class IntervalTimer {
         Notification.Builder note=new Notification.Builder(context,CHANNEL)
                 .setSmallIcon(R.drawable.ic_timer).setColor(Ui.LILAC)
                 .setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_ALARM)
-                .setContentTitle(running()?"Drift timer":"Paused  ·  "+clock(remaining()))
-                .setContentText("Every 12 minutes  ·  "+(ring()?"Ring + vibrate":"Vibrate only"))
-                .setContentIntent(open).setShowWhen(running()).setUsesChronometer(running())
-                .setChronometerCountDown(true).setWhen(System.currentTimeMillis()+remaining())
+                .setContentIntent(open).setShowWhen(false)
+                .setContentTitle(running()?"Next timer alert":"Paused  ·  "+clock(remaining()))
+                .setContentText(ring()?"Ring + vibrate":"Vibrate only")
+                .setStyle(new Notification.DecoratedCustomViewStyle())
+                .setCustomContentView(countdownView(false))
+                .setCustomBigContentView(countdownView(true))
                 .addAction(new Notification.Action.Builder(null,running()?"Pause":"Resume",action(running()?PAUSE:RESUME)).build())
                 .addAction(new Notification.Action.Builder(null,"Stop",action(STOP)).build());
         notifications.notify(NOTIFICATION,note.build());
