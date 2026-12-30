@@ -11,19 +11,19 @@ public final class InstallResult extends BroadcastReceiver {
     static final int NOTICE=2306;
     private static PendingIntent confirm;
 
-    static PackageInstaller.SessionParams params(long bytes,boolean automatic){
+    static PackageInstaller.SessionParams params(long bytes){
         PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(BuildConfig.APPLICATION_ID);
         params.setSize(bytes);
-        if(Build.VERSION.SDK_INT>=31)params.setRequireUserAction(automatic?
-                PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED:PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
+        if(Build.VERSION.SDK_INT>=31)
+            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
         return params;
     }
 
     // Android verifies the package again and decides whether a confirmation is mandatory.
     static void submit(Context app,File file) throws IOException {
         PackageInstaller installer=app.getPackageManager().getPackageInstaller();
-        int id=installer.createSession(params(file.length(),Updates.automatic(app)));
+        int id=installer.createSession(params(file.length()));
         boolean sent=false;
         try(PackageInstaller.Session session=installer.openSession(id)){
             try(InputStream in=new FileInputStream(file);OutputStream out=session.openWrite("base.apk",0,file.length())){
@@ -53,7 +53,7 @@ public final class InstallResult extends BroadcastReceiver {
         Context app=context.getApplicationContext();
         if(Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())){
             installed(app);
-            UpdateJob.schedule(app);
+            Updates.cancelLegacyChecks(app);
             return;
         }
         if(!RESULT.equals(intent.getAction()))return;

@@ -6,6 +6,7 @@ import android.graphics.*;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
 import android.widget.*;
@@ -16,6 +17,12 @@ public final class MainActivity extends Activity {
     private TextView timerStatus;
     private IntervalTimer timer;
     private TimerDisplay timerDisplay;
+    private WatchHistory history;
+    private LinearLayout heroBody;
+    private TextView elapsed;
+    private ProgressBar progress;
+    private Source shown;
+    private final Runnable refreshVideo=this::showVideo;
 
     private void refreshTimer() {
         if(timer.running()) {
@@ -29,6 +36,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         u=new Ui(this);
+        history=new WatchHistory(this);
         LinearLayout page=u.screen();
         LinearLayout top=u.row();
         ImageView mark=new ImageView(this);
@@ -89,9 +97,10 @@ public final class MainActivity extends Activity {
     @Override protected void onStart(){
         super.onStart();
         timerDisplay.start();
-        Updates.onOpen(this);
+        showVideo();
     }
     @Override protected void onStop(){
+        heroBody.removeCallbacks(refreshVideo);
         timerDisplay.stop();
         super.onStop();
     }
@@ -114,18 +123,74 @@ public final class MainActivity extends Activity {
             }
         };
         card.addView(art,new FrameLayout.LayoutParams(MATCH,MATCH));
-        LinearLayout body=u.column();
-        body.setGravity(Gravity.CENTER_VERTICAL);
-        u.pad(body,21,24);
-        TextView headline=u.text("Player + timer",25,WHITE,true);
-        headline.setLetterSpacing(-.027f);
-        headline.setTypeface(Typeface.DEFAULT_BOLD);
-        body.addView(headline);
-        u.gap(body,20);
-        body.addView(u.button("Open Stremio",OUT,true,v->launchStremio()),u.lp(WRAP,WRAP));
-        card.setMinimumHeight(u.d(224));
-        card.addView(body,new FrameLayout.LayoutParams(MATCH,WRAP,Gravity.CENTER_VERTICAL));
+        heroBody=u.column();
+        heroBody.setMinimumHeight(u.d(224));
+        heroBody.setGravity(Gravity.CENTER_VERTICAL);
+        u.pad(heroBody,20,22);
+        card.addView(heroBody,new FrameLayout.LayoutParams(MATCH,WRAP,Gravity.CENTER_VERTICAL));
         page.addView(card,u.lp(MATCH,WRAP));
+    }
+    private void showVideo(){
+        heroBody.removeCallbacks(refreshVideo);
+        WatchHistory.Entry live=PlaybackService.current();
+        WatchHistory.Entry entry=live!=null?live:history.last();
+        Source source=entry==null?null:entry.source;
+        if(heroBody.getChildCount()==0||!java.util.Objects.equals(
+                shown==null?null:shown.title,source==null?null:source.title))buildHero(source);
+        shown=source;
+        if(entry!=null){
+            String position=WatchHistory.time(source.position);
+            elapsed.setText(entry.duration>0?getString(R.string.watch_progress,position,WatchHistory.time(entry.duration)):position);
+            progress.setVisibility(entry.duration>0?View.VISIBLE:View.GONE);
+            if(entry.duration>0)progress.setProgress((int)Math.min(1000,1000d*source.position/entry.duration));
+        }
+        if(live!=null)heroBody.postDelayed(refreshVideo,1000);
+    }
+    private void buildHero(Source source){
+        LinearLayout body=heroBody;
+        body.removeAllViews();
+        body.setBackground(source==null?null:u.surface(0x720d0923,24));
+        if(source!=null){
+            TextView label=u.text("CONTINUE WATCHING",12,LILAC,true);
+            label.setLetterSpacing(.1f);
+            body.addView(label);
+            u.gap(body,9);
+        }
+        TextView headline=u.text(source==null?"Player + timer":source.title,source==null?25:22,WHITE,true);
+        headline.setLetterSpacing(-.025f);
+        headline.setTypeface(Typeface.DEFAULT_BOLD);
+        headline.setMaxLines(2);
+        headline.setEllipsize(TextUtils.TruncateAt.END);
+        body.addView(headline);
+        if(source==null){
+            u.gap(body,20);
+            body.addView(u.button("Open Stremio",OUT,true,v->launchStremio()),u.lp(WRAP,WRAP));
+            return;
+        }
+        u.gap(body,8);
+        elapsed=u.text("",14,WHITE,true);
+        elapsed.setFontFeatureSettings("tnum");
+        body.addView(elapsed);
+        u.gap(body,8);
+        progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(1000);
+        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(LILAC));
+        progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x60ffffff));
+        body.addView(progress,u.lp(MATCH,8));
+        u.gap(body,14);
+        boolean stack=getResources().getConfiguration().screenWidthDp<370
+                ||getResources().getConfiguration().fontScale>1.1f;
+        LinearLayout buttons=stack?u.column():u.row();
+        buttons.addView(u.button("Resume",TimerControls.PLAY,true,v->resumeVideo()),u.lp(stack?MATCH:WRAP,WRAP));
+        u.gap(buttons,10);
+        buttons.addView(u.button("Open Stremio",OUT,false,v->launchStremio()),stack?u.lp(MATCH,WRAP):u.grow());
+        body.addView(buttons,u.lp(MATCH,WRAP));
+    }
+    private void resumeVideo(){
+        WatchHistory.Entry entry=PlaybackService.current();
+        if(entry==null)entry=history.last();
+        if(entry==null){showVideo();return;}
+        startActivity(entry.open(this).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT|Intent.FLAG_ACTIVITY_SINGLE_TOP));
     }
     private void launchStremio() {
         for(String pkg:new String[]{"com.stremio.one","com.stremio.stremio"}) {
@@ -174,6 +239,10 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         if(request==OPEN_FILE&&result==RESULT_OK&&data!=null&&data.getData()!=null) {
+            if((data.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
+                try {getContentResolver().takePersistableUriPermission(data.getData(),Intent.FLAG_GRANT_READ_URI_PERMISSION);}
+                catch(SecurityException ignored){ /* Some providers grant only temporary access. */ }
+            }
             startActivity(Source.open(this,data.getData(),""));
         }
     }

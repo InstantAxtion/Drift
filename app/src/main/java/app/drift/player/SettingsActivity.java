@@ -43,12 +43,25 @@ public final class SettingsActivity extends Activity {
         u.pad(update,14,12);
         update.addView(u.icon("M20 11A8 8 0 1 0 19 16M20 5V11H14",LILAC,20),u.lp(25,25));
         u.gap(update,10);
-        update.addView(u.text("Automatic updates",15,LILAC,true),u.grow());
+        update.addView(u.text("App updates",15,LILAC,true),u.grow());
         update.addView(u.text("v"+BuildConfig.VERSION_NAME,14,MUTED,false));
         u.gap(update,9);
         update.addView(u.icon(RIGHT,MUTED,17),u.lp(20,20));
         u.action(update,Color.TRANSPARENT,16,v->startActivity(new Intent(this,UpdatesActivity.class)));
         page.addView(update,u.lp(MATCH,WRAP));
+        LinearLayout clear=u.row();
+        u.pad(clear,14,12);
+        clear.addView(u.icon("M4 6H20M9 6V3H15V6M6 6L7 21H17L18 6M10 10V17M14 10V17",LILAC,20),u.lp(25,25));
+        u.gap(clear,10);
+        clear.addView(u.text("Clear watch history",15,LILAC,true),u.grow());
+        u.action(clear,Color.TRANSPARENT,16,v->u.show(new android.app.AlertDialog.Builder(this)
+                .setTitle("Clear watch history?")
+                .setMessage("Remove saved positions and the last video link from this phone. Active playback will keep saving progress.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,w)->{
+                    new WatchHistory(this).clear();
+                    u.toast("Watch history cleared.");
+                })));
+        page.addView(clear,u.lp(MATCH,WRAP));
     }
     private void line(LinearLayout parent) {
         View line=new View(this);

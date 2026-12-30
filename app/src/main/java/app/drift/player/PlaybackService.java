@@ -3,11 +3,14 @@ package app.drift.player;
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.SeekParameters;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
@@ -17,18 +20,35 @@ public final class PlaybackService extends MediaSessionService {
     private static PlaybackService active;
     private MediaSession session;
     private ExoPlayer player;
+    private WatchHistory history;
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private final Runnable tick=()->save(false);
+    private final Player.Listener progress=new Player.Listener() {
+        @Override public void onPositionDiscontinuity(Player.PositionInfo oldPosition,
+                Player.PositionInfo newPosition,int reason){
+            // A deliberate seek, including one to zero, replaces the previous bookmark.
+            if(reason==Player.DISCONTINUITY_REASON_SEEK)save(true);
+        }
+        @Override public void onEvents(Player ignored,Player.Events events){
+            if(events.containsAny(Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                    Player.EVENT_PLAYBACK_STATE_CHANGED,Player.EVENT_MEDIA_ITEM_TRANSITION))save(false);
+        }
+    };
     private final SharedPreferences.OnSharedPreferenceChangeListener listener=(prefs,key)->{
         if(Settings.MIX.equals(key)) applyAudioPolicy();
     };
 
     @Override public void onCreate() {
         super.onCreate();
+        history=new WatchHistory(this);
         player=new ExoPlayer.Builder(this,new DefaultRenderersFactory(this).setEnableDecoderFallback(true))
+                .setSeekParameters(SeekParameters.EXACT)
                 .setWakeMode(C.WAKE_MODE_NETWORK)
                 .setHandleAudioBecomingNoisy(true)
                 .setSeekBackIncrementMs(10000)
                 .setSeekForwardIncrementMs(10000)
                 .build();
+        player.addListener(progress);
         applyAudioPolicy();
         Settings.preferences(this).registerOnSharedPreferenceChangeListener(listener);
         Intent show=new Intent(this,PlayerActivity.class).setAction(PlayerActivity.RESUME)
@@ -49,6 +69,36 @@ public final class PlaybackService extends MediaSessionService {
         active=this;
     }
     static boolean hasVideo(){return active!=null&&active.player.getCurrentMediaItem()!=null;}
+    // Read the player itself on its application thread. A controller in a stopped
+    // activity can have an older timestamp than the background media session.
+    static WatchHistory.Entry current(){
+        if(!hasVideo())return null;
+        Player player=active.player;
+        if(player.getPlayerError()!=null||player.getPlaybackState()==Player.STATE_IDLE
+                ||player.getPlaybackState()==Player.STATE_ENDED)return null;
+        Source source=Source.from(player.getCurrentMediaItem());
+        if(source==null)return null;
+        return new WatchHistory.Entry(source.at(player.isCurrentMediaItemLive()?0:player.getContentPosition()),
+                player.getContentDuration());
+    }
+    static void checkpoint(){
+        if(active!=null)active.save(false);
+    }
+    private void save(boolean seek){
+        main.removeCallbacks(tick);
+        Source source=Source.from(player.getCurrentMediaItem());
+        if(source==null||player.isCurrentMediaItemLive())return;
+        if(player.getPlaybackState()==Player.STATE_ENDED){
+            history.finish(source);
+            return;
+        }
+        if(player.getPlayerError()!=null)return;
+        if(seek||player.getPlaybackState()==Player.STATE_READY
+                ||(player.getPlaybackState()==Player.STATE_BUFFERING&&player.getContentPosition()>0)){
+            history.save(source,player.getContentPosition(),player.getContentDuration());
+        }
+        if(player.isPlaying())main.postDelayed(tick,2000);
+    }
     static Runnable holdForAlert() {
         PlaybackService service=active;
         if(service==null) return ()->{};
@@ -82,11 +132,15 @@ public final class PlaybackService extends MediaSessionService {
     @Override public MediaSession onGetSession(MediaSession.ControllerInfo controller) { return session; }
 
     @Override public void onTaskRemoved(Intent rootIntent) {
+        save(false);
         if(!Settings.enabled(this,Settings.BACKGROUND)||!player.getPlayWhenReady()||player.getPlaybackState()==Player.STATE_ENDED) {
             pauseAllPlayersAndStopSelf();
         }
     }
     @Override public void onDestroy() {
+        save(false);
+        main.removeCallbacks(tick);
+        player.removeListener(progress);
         if(active==this)active=null;
         Settings.preferences(this).unregisterOnSharedPreferenceChangeListener(listener);
         if(session!=null) { player.release();session.release();session=null; }

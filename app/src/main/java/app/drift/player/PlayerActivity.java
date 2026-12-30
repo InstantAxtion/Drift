@@ -38,6 +38,7 @@ public final class PlayerActivity extends Activity {
         timerLabel.setText(timer.running()?IntervalTimer.clock(timer.remaining()):timer.paused()?"Paused":"Timer off");
     }
     private Source source;
+    private WatchHistory history;
     private ListenableFuture<MediaController> future;
     private MediaController controller;
     private boolean started,canPip,closed,opening;
@@ -48,7 +49,9 @@ public final class PlayerActivity extends Activity {
         @Override public void onPlayerError(PlaybackException e) {
             String message=switch(e.errorCode) {
                 case PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ->
-                        "The file is missing or the link expired. Open the video again from its source.";
+                        source!=null&&Source.web(source.uri)
+                                ?"This link may have expired. Choose the same episode in Stremio to get a fresh link."
+                                :"The file is missing or access expired. Open it again from the file picker.";
                 case PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
                         "Check your connection. For a Stremio stream, also keep Stremio running.";
                 case PlaybackException.ERROR_CODE_DECODING_FAILED,PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
@@ -56,6 +59,8 @@ public final class PlayerActivity extends Activity {
                         "This device can’t decode this video. Try a different format or stream.";
                 default -> "Try another stream or a fresh direct video link.";
             };
+            long saved=source==null?0:history.restore(source.at(0)).position;
+            if(saved>0)message+="\n\nSaved at "+WatchHistory.time(saved)+".";
             problem(message);
         }
         @Override public void onTracksChanged(Tracks tracks) {
@@ -66,6 +71,7 @@ public final class PlayerActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        history=new WatchHistory(this);
         u=new Ui(this);
         downloads=new VideoDownload(this);
         canPip=getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
@@ -94,7 +100,7 @@ public final class PlayerActivity extends Activity {
         title.setText(source.title);
         if(state!=null) {
             itemId=state.getString("itemId");
-            source=new Source(source.uri,source.title,source.type,state.getLong("position",source.position));
+            source=source.at(state.getLong("position",source.position));
         }
         if(itemId==null) itemId=UUID.randomUUID().toString();
         opening=true;
@@ -113,17 +119,27 @@ public final class PlayerActivity extends Activity {
         if(opening&&source!=null&&(current==null||!current.mediaId.equals(itemId))) {
             error.setVisibility(View.GONE);
             video.setUseController(!isInPictureInPictureMode());
-            controller.setMediaItem(source.item(itemId),source.position);
-            controller.prepare();
-            controller.play();
+            PlaybackService.checkpoint();
+            WatchHistory.Entry live=PlaybackService.current();
+            Source attached=Source.from(current);
+            if(live!=null&&attached!=null&&source.uri.equals(live.source.uri)
+                    &&source.uri.equals(attached.uri)&&WatchHistory.key(source).equals(WatchHistory.key(live.source))){
+                // Returning from home or a second Stremio handoff must not reload
+                // an already playing stream at a stale external offset.
+                itemId=current.mediaId;
+                source=live.source;
+                if(!TimerReceiver.alerting())controller.play();
+            } else {
+                source=history.restore(source);
+                controller.setMediaItem(source.item(itemId),source.position);
+                controller.prepare();
+                controller.play();
+            }
         } else if(current==null) {
             finish();return;
         } else if(source==null||!current.mediaId.equals(itemId)) {
             itemId=current.mediaId;
-            CharSequence name=current.mediaMetadata.title;
-            android.net.Uri uri=current.requestMetadata.mediaUri;
-            if(uri==null&&current.localConfiguration!=null) uri=current.localConfiguration.uri;
-            if(uri!=null) source=new Source(uri,name==null?"Video":name.toString(),"",0);
+            source=Source.from(current);
         }
         opening=false;
         if(source!=null) title.setText(source.title);
@@ -192,6 +208,10 @@ public final class PlayerActivity extends Activity {
         actions.addView(u.button("Retry",RIGHT,true,v->{
             if(controller==null||controller.getCurrentMediaItem()==null){recreate();return;}
             error.setVisibility(View.GONE);
+            if(source!=null){
+                long saved=history.restore(source).position;
+                if(saved>0)controller.seekTo(saved);
+            }
             controller.prepare();controller.play();
         }));
         error.addView(actions);
@@ -274,6 +294,7 @@ public final class PlayerActivity extends Activity {
         hideSystemBars();sync();
     }
     @Override protected void onStop() {
+        PlaybackService.checkpoint();
         started=false;
         timerDisplay.stop();
         video.onPause();
@@ -295,9 +316,13 @@ public final class PlayerActivity extends Activity {
     private void close() {
         if(closed) return;
         closed=true;
-        if(controller!=null&&controller.getCurrentMediaItem()!=null) {
-            long position=controller.getCurrentPosition(),duration=controller.getDuration();
+        PlaybackService.checkpoint();
+        if(controller!=null&&controller.getCurrentMediaItem()!=null&&controller.getCurrentMediaItem().mediaId.equals(itemId)) {
+            WatchHistory.Entry live=PlaybackService.current();
+            long position=live==null?controller.getCurrentPosition():live.source.position;
+            long duration=live==null?controller.getDuration():live.duration;
             boolean ended=controller.getPlaybackState()==Player.STATE_ENDED;
+            if(!ended&&controller.getPlayerError()!=null&&source!=null)position=history.restore(source).position;
             setResult(RESULT_OK,new Intent("com.mxtech.intent.result.VIEW")
                     .putExtra("position",(int)Math.min(position,Integer.MAX_VALUE))
                     .putExtra("duration",(int)Math.min(Math.max(0,duration),Integer.MAX_VALUE))

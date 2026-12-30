@@ -32,6 +32,17 @@ final class Source {
         return new Intent(context,PlayerActivity.class).setAction(Intent.ACTION_VIEW)
                 .setDataAndType(uri,"video/*").putExtra("title",title);
     }
+    Source at(long ms) {return new Source(uri,title,type,ms);}
+    static Source from(MediaItem item) {
+        if(item==null)return null;
+        Uri uri=item.requestMetadata.mediaUri;
+        if(uri==null&&item.localConfiguration!=null)uri=item.localConfiguration.uri;
+        if(uri==null)return null;
+        CharSequence name=item.mediaMetadata.title;
+        Bundle extras=item.requestMetadata.extras;
+        return new Source(uri,name==null?"Video":name.toString(),
+                extras==null?"":extras.getString("drift.mime",""),0);
+    }
     static Source read(Context context,Intent intent) {
         Uri uri=intent.getData();
         if(Intent.ACTION_SEND.equals(intent.getAction())) {
@@ -61,9 +72,11 @@ final class Source {
         return new Source(uri,title,type!=null?type.toLowerCase(Locale.ROOT):"",ms);
     }
     MediaItem item(String id) {
+        Bundle extras=new Bundle();
+        extras.putString("drift.mime",type);
         MediaItem.Builder item=new MediaItem.Builder().setUri(uri).setMediaId(id)
                 .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build())
-                .setRequestMetadata(new MediaItem.RequestMetadata.Builder().setMediaUri(uri).build());
+                .setRequestMetadata(new MediaItem.RequestMetadata.Builder().setMediaUri(uri).setExtras(extras).build());
         if(type.contains("mpegurl")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
         if(type.contains("dash+xml")) item.setMimeType(MimeTypes.APPLICATION_MPD);
         return item.build();

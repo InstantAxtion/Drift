@@ -51,7 +51,7 @@ public class TimerScreenTest {
             assertEquals(TimerActivity.class.getName(),shadowOf(home.get()).getNextStartedActivity().getComponent().getClassName());
         }
         try(var settings=Robolectric.buildActivity(SettingsActivity.class).setup()){
-            click(settings.get().getWindow().getDecorView(),"Automatic updates");
+            click(settings.get().getWindow().getDecorView(),"App updates");
             assertEquals(UpdatesActivity.class.getName(),shadowOf(settings.get()).getNextStartedActivity().getComponent().getClassName());
         }
         try(var screen=Robolectric.buildActivity(TimerActivity.class).setup()){

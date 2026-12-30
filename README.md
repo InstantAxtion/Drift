@@ -15,6 +15,16 @@ To seek, drag sideways on the timeline. A tap or a swipe up toward the Android n
 
 Open the **Settings** gear for playback, help and app updates. The three playback switches start enabled. **Play during calls** allows audio to mix with other apps and keeps Drift from pausing itself on audio focus loss. The phone, a Bluetooth headset, or the call app can still mute or interrupt media. Headphone disconnection pauses playback to avoid unexpected speaker audio.
 
+## Continue watching
+
+After playing an episode in Drift, return to the Drift home screen and tap **Resume**. The card shows the most recent unfinished video and its position. It reconnects to a running player, or reopens the saved link when playback has closed. **Open Stremio** is still available for choosing a different video.
+
+Drift saves your position every two seconds during playback and when you seek, pause, close a video or leave the player. It keeps the last 50 unfinished positions and the most recent replay link in private storage on this phone. Use **Settings → Clear watch history** to remove them. Playback already in progress can save another position. The timer runs independently.
+
+When Stremio sends an older timestamp for an episode Drift recognizes, Drift uses the locally saved position. The first handoff after upgrading can only use the position supplied by Stremio. Drift 2.3 and earlier did not keep local watch history.
+
+A provider may expire a stream link, a local Stremio server may stop, or Android may revoke access to a file. Reopen the same episode from its source if needed. Drift can match refreshed links by a stable address, a file selector, or a recognizable show name and season and episode number. If a provider changes both the address and identifying information, the exact match may be unavailable. Seeking requires a seekable stream.
+
 ## Use the repeating timer
 
 - **Timer only** works on its own. Pick **Vibrate only** or **Ring + vibrate**, then tap **Start timer**.
@@ -33,19 +43,19 @@ Drift requests full track gain and maximum vibration amplitude. Sound uses Andro
 
 The large countdown is the main part of the notification. Expand it to see the alert mode and controls. The timer follows elapsed time through screen lock and uses the original start time to schedule each 12-minute interval. A delayed alarm does not shift all later alerts. Android can still delay actual delivery under power restrictions.
 
-## Set up automatic updates
+## Check for an update
 
-Install Drift 2.3 once over your current version. Open **Settings → Automatic updates**. Updates from the private repository need read access on your phone.
+Open **Settings → App updates → Check for new update**. This button is the only way Drift checks GitHub. Drift 2.4 retires the background schedule from 2.3 and keeps your existing GitHub connection.
+
+If you haven't connected this phone to the private repository yet, follow these steps once.
 
 1. Tap **Create GitHub token**. On GitHub, choose **Only select repositories** and select **InstantAxtion/Drift**. Under **Repository permissions**, set **Contents** to **Read-only**. GitHub also grants read access to metadata. Choose an expiration and generate the fine-grained token.
-2. Copy it into Drift on your phone and tap **Enable automatic updates**. Keep it out of chat. Drift verifies access, then saves the token encrypted with Android Keystore on this phone. Only GitHub’s API receives the token.
-3. Tap **Allow installs** and enable **Allow from this source** for Drift. Allow notifications so you can see requests for installation approval.
+2. Copy it into Drift on your phone and tap **Check for new update**. Keep it out of chat. Drift verifies access and saves the token encrypted with Android Keystore on this phone. Only GitHub’s API receives the token.
+3. If prompted, tap **Allow installs** and enable **Allow from this source** for Drift. Allow notifications if you want to see requests for installation approval after leaving this screen.
 
-Drift checks when you open the home screen, at most once an hour, and asks Android to check in the background about every 12 hours. Android may defer background jobs. **Check now** runs an extra check inside Drift. Downloads can use mobile data.
+When you request a check, Drift downloads any newer stable release and verifies its SHA-256 checksum, package name, version and signing certificate. Downloads can use mobile data. Close any active video before installing. Android may ask you to approve the installation. A previously downloaded update can also be installed from this screen without checking again.
 
-Drift checks the latest stable GitHub release, downloads the APK from the specific release commit, then verifies the SHA-256 checksum, package name, version and signing certificate. Installation waits while a video or alert is active. Android 12 and newer can allow automatic self-updates. When approval is required, tap the update notification or open **Automatic updates** and confirm in Android. Versions before Android 12 require confirmation.
-
-Use the switch to pause automatic checks. **Disconnect GitHub** clears local update access. To renew an expired token, disconnect and repeat setup. To revoke the token itself, delete it from your GitHub account.
+**Disconnect GitHub** clears local update access. To renew an expired token, disconnect and repeat setup. To revoke the token itself, delete it from your GitHub account.
 
 ## Save an episode
 

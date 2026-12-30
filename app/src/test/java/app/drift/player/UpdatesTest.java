@@ -115,26 +115,38 @@ public class UpdatesTest {
         next.packageName="other.package";
         assertFalse(UpdateFeed.trusted(current,next,"999.1"));
     }
-    @Test public void periodicJobIsPersistentAndNeedsAConnection(){
+    @Test public void upgradeRemovesTheLegacyJobButKeepsPrivateAccess(){
         JobScheduler scheduler=app.getSystemService(JobScheduler.class);
-        UpdateJob.schedule(app);
-        assertNull(scheduler.getPendingJob(UpdateJob.ID));
-        Updates.prefs(app).edit().putString("access","test ciphertext").apply();
-        Updates.automatic(app,true);
-        JobInfo job=scheduler.getPendingJob(UpdateJob.ID);
-        assertTrue(job.isPersisted());
-        assertTrue(job.isPeriodic());
-        assertEquals(12*60*60*1000,job.getIntervalMillis());
-        assertEquals(JobInfo.NETWORK_TYPE_ANY,job.getNetworkType());
-        Updates.automatic(app,false);
-        assertNull(scheduler.getPendingJob(UpdateJob.ID));
+        ComponentName oldService=new ComponentName(app.getPackageName(),app.getPackageName()+".UpdateJob");
+        scheduler.schedule(new JobInfo.Builder(2305,oldService)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(12*60*60*1000L).build());
+        assertNotNull(scheduler.getPendingJob(2305));
+        Updates.prefs(app).edit().putString("access","test ciphertext").putBoolean("auto",true).apply();
+        new InstallResult().onReceive(app,new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        assertNull(scheduler.getPendingJob(2305));
         assertTrue(Updates.connected(app));
+        assertFalse(Updates.prefs(app).contains("auto"));
+        assertFalse(Updates.busy());
     }
-    @Test @Config(sdk={33,35}) public void requestUnattendedSelfUpdatesOnlyWhenEnabled(){
-        int unattended=ReflectionHelpers.getField(InstallResult.params(123,true),"requireUserAction");
-        int manual=ReflectionHelpers.getField(InstallResult.params(123,false),"requireUserAction");
-        assertEquals(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED,unattended);
-        assertEquals(PackageInstaller.SessionParams.USER_ACTION_REQUIRED,manual);
+    @Test @Config(sdk={33,35}) public void openingAppOrUpdateSettingsDoesNotCheckForUpdates(){
+        Updates.prefs(app).edit().putString("access","test ciphertext").putBoolean("auto",true)
+                .putString("status","No check requested").apply();
+        try(var screen=Robolectric.buildActivity(MainActivity.class).setup()){
+            screen.pause().stop().restart().start().resume();
+            shadowOf(Looper.getMainLooper()).idle();
+        }
+        try(var screen=Robolectric.buildActivity(UpdatesActivity.class).setup()){
+            shadowOf(Looper.getMainLooper()).idle();
+            assertNull(shadowOf(screen.get()).getNextStartedActivity());
+        }
+        assertNull(app.getSystemService(JobScheduler.class).getPendingJob(2305));
+        assertFalse(Updates.busy());
+        assertFalse(Updates.prefs(app).contains("checked"));
+        assertEquals("No check requested",Updates.prefs(app).getString("status",""));
+    }
+    @Test @Config(sdk={33,35}) public void requestedUpdateStillUsesAndroidInstaller(){
+        int mode=ReflectionHelpers.getField(InstallResult.params(123),"requireUserAction");
+        assertEquals(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED,mode);
     }
     @Test @Config(sdk={33,35}) public void passesSelfUpdateToAndroidInstaller() throws Exception {
         PackageInstaller installer=app.getPackageManager().getPackageInstaller();

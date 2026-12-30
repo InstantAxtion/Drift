@@ -75,20 +75,10 @@ public final class UpdatesActivity extends Activity {
         LinearLayout title=u.row();
         title.addView(u.icon(connected?REFRESH:SHIELD,LILAC,24),u.lp(25,30));
         u.gap(title,10);
-        title.addView(u.text("Automatic updates",18,WHITE,true),u.grow());
-        if(connected){
-            Switch toggle=u.toggle();
-            toggle.setContentDescription("Automatic updates");
-            toggle.setChecked(Updates.automatic(this));
-            toggle.setEnabled(!busy);
-            toggle.setOnCheckedChangeListener((button,on)->{Updates.automatic(this,on);render();});
-            title.addView(toggle,u.lp(48,48));
-        }
+        title.addView(u.text("Check when you choose",18,WHITE,true),u.grow());
         card.addView(title,u.lp(MATCH,WRAP));
         u.gap(card,10);
-        String detail=connected&&!Updates.automatic(this)?"Automatic checks are off. You can still check for updates here."
-                :"Drift checks about every 12 hours and downloads verified updates. Android may ask you to approve installation.";
-        card.addView(u.text(detail,15,MUTED,false));
+        card.addView(u.text("Drift checks only when you tap the button. If a newer version is available, Drift downloads and verifies it. Android may ask for approval.",15,MUTED,false));
         page.addView(card,u.lp(MATCH,WRAP));
         String status=prefs.getString("status","");
         if(!status.isEmpty()){
@@ -121,14 +111,14 @@ public final class UpdatesActivity extends Activity {
             token.setSaveEnabled(false);
             page.addView(token,u.lp(MATCH,54));
             u.gap(page,14);
-            page.addView(u.button("Enable automatic updates",RIGHT,true,v->{
+            page.addView(u.button("Check for new update",REFRESH,true,v->{
                 String access=token.getText().toString().trim();
                 if(!access.matches("github_pat_[A-Za-z0-9_]{20,240}")){
                     token.setError("Use a fine-grained GitHub token.");
                     return;
                 }
                 token.setText("");
-                Updates.check(this,access,false,null);
+                Updates.check(this,access);
                 render();
             }),u.lp(MATCH,WRAP));
             return;
@@ -154,8 +144,8 @@ public final class UpdatesActivity extends Activity {
                 render();
             }),u.lp(MATCH,WRAP));
         } else {
-            page.addView(u.button("Check now",REFRESH,allowed,v->{
-                Updates.check(this,null,false,null);
+            page.addView(u.button("Check for new update",REFRESH,allowed,v->{
+                Updates.check(this,null);
                 render();
             }),u.lp(MATCH,WRAP));
         }
@@ -171,7 +161,7 @@ public final class UpdatesActivity extends Activity {
         u.pad(disconnect,0,14);
         u.action(disconnect,android.graphics.Color.TRANSPARENT,8,v->
                 u.show(new AlertDialog.Builder(this).setTitle("Disconnect GitHub?")
-                        .setMessage("Remove the token from this phone and stop automatic updates. You can reconnect with a new token.")
+                        .setMessage("Remove the saved token from this phone? You can reconnect with a new token.")
                         .setNegativeButton("Cancel",null).setPositiveButton("Disconnect",(d,w)->{
                             Updates.disconnect(this);
                             render();
