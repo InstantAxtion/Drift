@@ -25,6 +25,7 @@ final class AlertAudio extends AudioDeviceCallback implements AudioRouting.OnRou
     private Runnable stopMuteWatch;
     private boolean watchingPlayback;
     private boolean voiceAudio;
+    private final Runnable discordWatch=this::checkOutput;
     private final AudioManager.AudioPlaybackCallback playbackWatch=new AudioManager.AudioPlaybackCallback(){
         @Override public void onPlaybackConfigChanged(java.util.List<AudioPlaybackConfiguration> active){
             boolean voice=hasVoiceAudio(active);
@@ -53,6 +54,7 @@ final class AlertAudio extends AudioDeviceCallback implements AudioRouting.OnRou
                 watchingPlayback=true;
             } catch(RuntimeException ignored){ /* Call mode remains available. */ }
             voiceAudio=voiceActive(manager);
+            DiscordCalls.observe(discordWatch);
             if(Build.VERSION.SDK_INT>=28){
                 try {stopMuteWatch=watchMute(context.getApplicationContext());}
                 catch(RuntimeException ignored){ /* Poll only for the rest of this clip. */ }
@@ -117,9 +119,20 @@ final class AlertAudio extends AudioDeviceCallback implements AudioRouting.OnRou
         catch(RuntimeException unavailable){return false;}
     }
     static float gain(AudioManager manager,int mode,boolean voice){
-        if(!voice&&(mode==AudioManager.MODE_NORMAL||mode==AudioManager.MODE_RINGTONE))return 1f;
-        try {return callGain(mode,manager.isMicrophoneMute());}
-        catch(RuntimeException unavailable){return .25f;}
+        DiscordCalls.Mic discord=DiscordCalls.current();
+        if(discord==DiscordCalls.Mic.NO_CALL&&!voice
+                &&(mode==AudioManager.MODE_NORMAL||mode==AudioManager.MODE_RINGTONE))return 1f;
+        Boolean muted=null;
+        try {muted=manager.isMicrophoneMute();}
+        catch(RuntimeException unavailable){ /* Discord may still report its own mic state. */ }
+        if(Boolean.TRUE.equals(muted))return .5f;
+        // An unmuted cellular call must stay quiet even if Discord is also connected.
+        if(mode==AudioManager.MODE_IN_CALL||discord==DiscordCalls.Mic.NO_CALL)return callGain(mode,muted);
+        return switch(discord){
+            case OPEN -> 0f;
+            case MUTED -> .5f;
+            default -> .25f;
+        };
     }
     static float callGain(int mode,Boolean muted){
         if(Boolean.TRUE.equals(muted))return .5f;
@@ -130,8 +143,10 @@ final class AlertAudio extends AudioDeviceCallback implements AudioRouting.OnRou
     }
     static boolean canSound(Context context){
         AudioManager manager=context.getSystemService(AudioManager.class);
-        try {return gain(manager,manager.getMode(),voiceActive(manager))>0;}
-        catch(RuntimeException unavailable){return true;}
+        int mode;
+        try {mode=manager.getMode();}
+        catch(RuntimeException unavailable){mode=AudioManager.MODE_INVALID;}
+        return gain(manager,mode,voiceActive(manager))>0;
     }
     private void volume(float gain){
         level=gain;
@@ -187,6 +202,7 @@ final class AlertAudio extends AudioDeviceCallback implements AudioRouting.OnRou
     void close(){
         if(closed)return;
         closed=true;
+        DiscordCalls.remove(discordWatch);
         handler.removeCallbacks(pollMode);
         try {
             if(watchingPlayback)manager.unregisterAudioPlaybackCallback(playbackWatch);

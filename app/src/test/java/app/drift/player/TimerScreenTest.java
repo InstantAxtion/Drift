@@ -12,6 +12,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.*;
 import org.robolectric.annotation.*;
+import org.robolectric.shadows.ShadowAlertDialog;
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -34,6 +35,41 @@ public class TimerScreenTest {
         assertNotNull(label,v);
         while(!v.isClickable())v=(View)v.getParent();
         v.performClick();
+    }
+    @Test public void discordSetupIsOptionalAndShowsCurrentCallControls() throws Exception {
+        Application app=RuntimeEnvironment.getApplication();
+        try(var screen=Robolectric.buildActivity(SettingsActivity.class).setup()){
+            View root=screen.get().getWindow().getDecorView();
+            assertNotNull(find(root,"Set up mute detection"));
+            click(root,"Discord call alerts");
+            AlertDialog prompt=ShadowAlertDialog.getLatestAlertDialog();
+            assertTrue(prompt.isShowing());
+            assertNull(shadowOf(screen.get()).getNextStartedActivity());
+            prompt.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            shadowOf(android.os.Looper.getMainLooper()).idle();
+            var access=shadowOf(screen.get()).getNextStartedActivity();
+            assertEquals(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS,access.getAction());
+            assertEquals(new android.content.ComponentName(app,DiscordCalls.class).flattenToString(),
+                    access.getStringExtra(android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME));
+            var service=Robolectric.buildService(DiscordCalls.class).create();
+            try {
+                service.get().onListenerConnected();
+                assertNotNull(find(root,"Access on · No call controls detected"));
+                Notification.Builder call=new Notification.Builder(app,"voice").setSmallIcon(R.drawable.ic_timer)
+                        .setOngoing(true).addAction(new Notification.Action.Builder(null,"Unmute",null).build());
+                service.get().onNotificationPosted(DiscordCallsTest.notification("com.discord",11,call.build()));
+                assertNotNull(find(root,"Discord mic muted"));
+                root.measure(View.MeasureSpec.makeMeasureSpec(780,View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(1680,View.MeasureSpec.EXACTLY));
+                root.layout(0,0,780,1680);
+                Bitmap result=Bitmap.createBitmap(780,1680,Bitmap.Config.ARGB_8888);
+                root.draw(new Canvas(result));
+                try(var file=new FileOutputStream("build/reports/drift-discord.png")){
+                    result.compress(Bitmap.CompressFormat.PNG,100,file);
+                }
+            } finally {service.destroy();}
+            assertNotNull(find(root,"Set up mute detection"));
+        }
     }
     @Test public void timerRunsWithoutVideoAndUpdatesStayInDrift() throws Exception {
         Application app=RuntimeEnvironment.getApplication();

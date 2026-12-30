@@ -86,6 +86,17 @@
                 <data android:mimeType="video/*"/>
             </intent-filter>
         </activity>
+        <service android:name=".DiscordCalls" android:exported="false"
+                android:label="@string/discord_listener"
+                android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
+            <meta-data android:name="android.service.notification.default_filter_types"
+                android:value="ongoing"/>
+            <meta-data android:name="android.service.notification.disabled_filter_types"
+                android:value="conversations|alerting|silent"/>
+        </service>
         <service android:name=".CountdownService" android:exported="false"
                 android:stopWithTask="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"

@@ -56,11 +56,23 @@ Drift requests maximum vibration amplitude. Sound uses Android’s media route t
 | Android call status | Alert sound |
 | --- | --- |
 | No detected call | Full track gain |
-| System microphone muted on a call | 50% gain |
-| Confirmed unmuted cellular call | Vibration only |
+| System microphone muted on a call or Discord mic muted | 50% gain |
+| Confirmed unmuted phone or Discord call | Vibration only |
 | Call detected but mute uncertain | 25% gain |
 
-Drift checks Android’s public call mode and voice audio signals during an alert. This includes internet calls such as WhatsApp and WeChat when Android reports them. Their in-app mute buttons can stay private even when Android reports an open system microphone. In that case Drift uses 25%. An undetected call can still receive a normal alert. Drift never records microphone audio or adjusts the phone’s system volume. Actual sound and vibration depend on the phone, call app and Do Not Disturb settings.
+Drift checks Android’s public call mode and voice audio signals during an alert. This includes internet calls such as Discord, WhatsApp and WeChat when Android reports them. Their in-app mute buttons can stay private even when Android reports an open system microphone. In that case Drift uses 25%. An undetected call can still receive a normal alert. Drift never records microphone audio or adjusts the phone’s system volume. Actual sound and vibration depend on the phone, call app and Do Not Disturb settings.
+
+### Discord call alerts
+
+1. In Drift, open **Settings → Discord call alerts → Open settings**. For optional Discord mute detection, grant **Drift · Discord call alerts** notification access. You can revoke access in the same place.
+2. Keep Discord’s ongoing voice notification enabled. Join a call and return to Drift’s Settings. The Discord row shows the mic status that Drift can detect. Toggle your mic in Discord to check both states.
+3. In **Timer only**, select **Ring + vibrate** and tap **Test alert** at a comfortable media volume. The preview, repeating alarm and spoken check-in all use the same rules.
+
+Android notification access can expose notifications from other apps. Drift filters for Discord’s ongoing calls on this device. It checks call metadata and buttons, ignores message text and never operates the buttons. The status stays in memory and clears when the notification disappears or the listener disconnects.
+
+An **Unmute** action means the mic is muted. **Mute** means it is open. Drift recognizes Android’s mute action identifiers and common English button labels. Some Discord versions or languages may hide those controls. A detected call with unclear mic status gets 25%. Without notification access Drift still uses Android’s call signals.
+
+### Countdown notification
 
 The large countdown is the main part of the notification. Expand it to see the alert mode and controls. While the timer runs, a separate Android foreground service keeps the countdown visible when you close a video or swipe Drift away. Android ticks the clock. The service holds no wake lock and stops when you pause or stop the timer.
 
