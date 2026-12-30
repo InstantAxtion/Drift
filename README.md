@@ -1,6 +1,6 @@
 # Drift
 
-[Download Drift for Android](https://github.com/InstantAxtion/Drift/releases/latest/download/Drift.apk) · [All releases](https://github.com/InstantAxtion/Drift/releases)
+[Download Drift for Android](https://github.com/InstantAxtion/Drift/raw/refs/heads/downloads/Drift.apk) · [All releases](https://github.com/InstantAxtion/Drift/releases)
 
 Drift is a small external video player for Android 8 and later. It runs independently of Stremio and TorBox. Sign in to GitHub with access to this private repository to download the APK.
 
