@@ -18,8 +18,14 @@ final class WatchHistory {
     private static final Pattern NUMBERED=Pattern.compile(
             "(?iu)\\b(?:episode|ep|part)\\s*\\d+\\b|\\bs\\d+e\\d+\\b");
     private final SharedPreferences prefs;
+    private final PositionSlot slot;
+    private Source active;
+    private long generation;
 
-    WatchHistory(Context context){prefs=context.getSharedPreferences("watch",Context.MODE_PRIVATE);}
+    WatchHistory(Context context){
+        prefs=context.getSharedPreferences("watch",Context.MODE_PRIVATE);
+        slot=new PositionSlot(context.getNoBackupFilesDir());
+    }
 
     static String time(long millis){
         long seconds=Math.max(0,millis)/1000;
@@ -75,8 +81,12 @@ final class WatchHistory {
         }
     }
     Source restore(Source incoming){
-        long position=prefs.getLong("at."+key(incoming),incoming.position);
-        return incoming.at(position);
+        return incoming.at(position(key(incoming),incoming.position));
+    }
+    private long position(String id,long fallback){
+        long saved=prefs.getLong("at."+id,fallback);
+        if(!id.equals(prefs.getString("last",null)))return saved;
+        return slot.read(prefs.getLong("generation",0),saved);
     }
     Entry last(){
         String location=prefs.getString("uri",null);
@@ -85,26 +95,38 @@ final class WatchHistory {
         if(!Source.web(uri)&&!"content".equals(uri.getScheme()))return null;
         String id=prefs.getString("last","");
         Source source=new Source(uri,prefs.getString("title","Video"),prefs.getString("type",""),
-                prefs.getLong("at."+id,0));
+                position(id,0));
         return new Entry(source,prefs.getLong("length",0));
+    }
+    void playing(Source source,long ms,long duration){
+        if(source==active&&generation==prefs.getLong("generation",0)
+                &&(duration<=0||duration==prefs.getLong("length",0))
+                &&slot.write(generation,ms))return;
+        save(source,ms,duration);
     }
     void save(Source source,long position,long duration){
         String id=key(source);
-        boolean same=id.equals(prefs.getString("last",null));
+        String previous=prefs.getString("last",null);
+        boolean same=id.equals(previous);
         String uri=source.uri.toString();
         if(position<0)return;
         if(same&&duration<=0)duration=prefs.getLong("length",0);
-        if(same&&position==prefs.getLong("at."+id,-1)&&duration==prefs.getLong("length",0)
+        active=source;
+        generation=prefs.getLong("generation",0);
+        if(same&&generation!=0&&position==prefs.getLong("at."+id,-1)
+                &&position==slot.read(generation,position)&&duration==prefs.getLong("length",0)
                 &&uri.equals(prefs.getString("uri",null)))return;
         SharedPreferences.Editor edit=prefs.edit();
         if(!same){
+            if(previous!=null)edit.putLong("at."+previous,position(previous,0));
             List<String> ids=ids();
             ids.remove(id);
             ids.add(0,id);
             while(ids.size()>LIMIT)edit.remove("at."+ids.remove(ids.size()-1));
             edit.putString("ids",String.join(",",ids));
         }
-        edit.putString("last",id).putString("uri",uri).putString("type",source.type)
+        generation++;
+        edit.putLong("generation",generation).putString("last",id).putString("uri",uri).putString("type",source.type)
                 .putString("title",source.title).putLong("length",Math.max(0,duration))
                 .putLong("at."+id,position).apply();
     }
@@ -113,6 +135,7 @@ final class WatchHistory {
         return ids.isEmpty()?new ArrayList<>():new ArrayList<>(Arrays.asList(ids.split(",")));
     }
     void finish(Source source){
+        active=null;
         String id=key(source);
         List<String> ids=ids();
         ids.remove(id);
@@ -121,5 +144,9 @@ final class WatchHistory {
             edit.remove("last").remove("uri").remove("title").remove("type").remove("length");
         edit.apply();
     }
-    void clear(){prefs.edit().clear().apply();}
+    void clear(){
+        active=null;
+        slot.reset();
+        prefs.edit().clear().apply();
+    }
 }

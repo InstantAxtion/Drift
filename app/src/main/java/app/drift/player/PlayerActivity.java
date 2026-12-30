@@ -118,6 +118,7 @@ public final class PlayerActivity extends Activity {
         MediaItem current=controller.getCurrentMediaItem();
         if(opening&&source!=null&&(current==null||!current.mediaId.equals(itemId))) {
             error.setVisibility(View.GONE);
+            timerVisibility();
             video.setUseController(!isInPictureInPictureMode());
             PlaybackService.checkpoint();
             WatchHistory.Entry live=PlaybackService.current();
@@ -190,8 +191,10 @@ public final class PlayerActivity extends Activity {
         toolbar.addView(download,u.lp(48,48));
         if(canPip) toolbar.addView(u.tool("Picture-in-picture",PIP,v->floatVideo(true)),u.lp(48,48));
         frame.addView(toolbar,new FrameLayout.LayoutParams(MATCH,WRAP,Gravity.TOP));
-        video.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) state->
-                toolbar.setVisibility(isInPictureInPictureMode()?View.GONE:state));
+        video.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) state->{
+            toolbar.setVisibility(isInPictureInPictureMode()?View.GONE:state);
+            timerVisibility();
+        });
         error=u.column();
         error.setGravity(Gravity.CENTER);
         u.pad(error,24,10);
@@ -208,6 +211,7 @@ public final class PlayerActivity extends Activity {
         actions.addView(u.button("Retry",RIGHT,true,v->{
             if(controller==null||controller.getCurrentMediaItem()==null){recreate();return;}
             error.setVisibility(View.GONE);
+            timerVisibility();
             if(source!=null){
                 long saved=history.restore(source).position;
                 if(saved>0)controller.seekTo(saved);
@@ -242,6 +246,7 @@ public final class PlayerActivity extends Activity {
     private void problem(String message) {
         explanation.setText(message);
         error.setVisibility(View.VISIBLE);
+        timerVisibility();
         sync();
     }
     private boolean playing() {
@@ -281,11 +286,18 @@ public final class PlayerActivity extends Activity {
         video.setUseController(!pip);
         if(pip) {video.hideController();toolbar.setVisibility(View.GONE);}
         else if(started) {hideSystemBars();video.showController();}
+        timerVisibility();
+    }
+    private void timerVisibility(){
+        if(started&&!isInPictureInPictureMode()&&toolbar.getVisibility()==View.VISIBLE
+                &&error.getVisibility()!=View.VISIBLE)timerDisplay.start();
+        else timerDisplay.stop();
     }
     @Override protected void onStart() {
         super.onStart();
         started=true;
-        timerDisplay.start();
+        PlaybackService.videoWindow(true);
+        timerVisibility();
         video.onResume();
         if(controller!=null) attach();
     }
@@ -299,6 +311,7 @@ public final class PlayerActivity extends Activity {
         timerDisplay.stop();
         video.onPause();
         video.setPlayer(null);
+        PlaybackService.videoWindow(false);
         if(controller!=null&&!Settings.enabled(this,Settings.BACKGROUND)&&!isChangingConfigurations()) controller.pause();
         super.onStop();
     }

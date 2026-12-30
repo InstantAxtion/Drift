@@ -20,6 +20,7 @@ public final class DownloadsActivity extends Activity {
     private LinearLayout list;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private final Handler main=new Handler(Looper.getMainLooper());
+    private List<Entry> displayed;
     private boolean visible;
     private record Entry(long id,String title,long total,long done,int status,int reason) {}
 
@@ -65,6 +66,16 @@ public final class DownloadsActivity extends Activity {
         });
     }
     private void render(List<Entry> files) {
+        boolean active=false;
+        for(Entry file:files) {
+            if(file.status!=STATUS_FAILED&&file.status!=STATUS_SUCCESSFUL){active=true;break;}
+        }
+        // A paused or stalled download can report identical rows for hours.
+        // Leave the existing views alone and back off while nothing is changing.
+        boolean unchanged=files.equals(displayed);
+        if(active)main.postDelayed(this::refresh,unchanged?4000:1500);
+        if(unchanged)return;
+        displayed=files;
         list.removeAllViews();
         if(files.isEmpty()) {
             LinearLayout empty=u.column();
@@ -82,12 +93,10 @@ public final class DownloadsActivity extends Activity {
             list.addView(empty,u.lp(MATCH,WRAP));
             return;
         }
-        boolean active=false;
         for(Entry e:files) {
             String size=Formatter.formatShortFileSize(this,e.done);
             boolean ready=e.status==STATUS_SUCCESSFUL;
             boolean failed=e.status==STATUS_FAILED;
-            active|=!ready&&!failed;
             String details=switch(e.status) {
                 case STATUS_SUCCESSFUL -> "Ready offline  ·  "+size;
                 case STATUS_FAILED -> switch(e.reason) {
@@ -132,6 +141,5 @@ public final class DownloadsActivity extends Activity {
             list.addView(card,u.lp(MATCH,WRAP));
             u.gap(list,12);
         }
-        if(active) main.postDelayed(this::refresh,1500);
     }
 }

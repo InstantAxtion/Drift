@@ -25,6 +25,12 @@ When Stremio sends an older timestamp for an episode Drift recognizes, Drift use
 
 A provider may expire a stream link, a local Stremio server may stop, or Android may revoke access to a file. Reopen the same episode from its source if needed. Drift can match refreshed links by a stable address, a file selector, or a recognizable show name and season and episode number. If a provider changes both the address and identifying information, the exact match may be unavailable. Seeking requires a seekable stream.
 
+## Battery use
+
+For seekable videos with playable audio, Drift turns off the video track when the player is hidden or the phone screen is off. It restores the picture when you return. Visible picture-in-picture keeps the video track. Live, unseekable and silent videos keep their existing tracks. Android can use hardware audio offload where supported. Local files use the local playback wake mode.
+
+The live position updates every two seconds in a small private file. Drift saves a full bookmark on events such as pause, seek and close. Hidden timer controls stop refreshing while Android continues to deliver reminders and show the countdown.
+
 ## Use the repeating timer
 
 - **Timer only** works on its own. Pick **Vibrate only** or **Ring + vibrate**, then tap **Start timer**.
@@ -39,7 +45,20 @@ A provider may expire a stream link, a local Stremio server may stop, or Android
 
 Connect your earbuds, set a comfortable **media volume**, then open **Timer only → Test alert**. This previews a check-in when enabled, or the regular alert otherwise. Testing leaves the countdown unchanged.
 
-Drift requests full track gain and maximum vibration amplitude. Sound uses Android’s media route to avoid mirroring alarms to the speaker. Drift prefers connected Bluetooth audio. If no Bluetooth output is detected, the normal media output, including the phone speaker, can play the alert. If Android reports a Bluetooth connection but routes audio to the speaker, Drift mutes the conflicting output. Android controls the final route, loudness and vibration. Active calls and Do Not Disturb can affect delivery.
+Drift requests maximum vibration amplitude. Sound uses Android’s media route to avoid mirroring alarms to the speaker. Drift prefers connected Bluetooth audio. If no Bluetooth output is detected, the normal media output, including the phone speaker, can play the alert. If Android reports a Bluetooth connection but routes audio to the speaker, Drift mutes the conflicting output.
+
+### Alerts on calls
+
+**Vibrate only** stays silent. In **Ring + vibrate**, the regular ring and spoken check-in both follow the same rules.
+
+| Android call status | Alert sound |
+| --- | --- |
+| No detected call | Full track gain |
+| System microphone muted on a call | 50% gain |
+| Confirmed unmuted cellular call | Vibration only |
+| Call detected but mute uncertain | 25% gain |
+
+Drift checks Android’s public call mode and voice audio signals during an alert. This includes internet calls such as WhatsApp and WeChat when Android reports them. Their in-app mute buttons can stay private even when Android reports an open system microphone. In that case Drift uses 25%. An undetected call can still receive a normal alert. Drift never records microphone audio or adjusts the phone’s system volume. Actual sound and vibration depend on the phone, call app and Do Not Disturb settings.
 
 The large countdown is the main part of the notification. Expand it to see the alert mode and controls. The timer follows elapsed time through screen lock and uses the original start time to schedule each 12-minute interval. A delayed alarm does not shift all later alerts. Android can still delay actual delivery under power restrictions.
 

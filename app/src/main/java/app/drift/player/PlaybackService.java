@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -18,11 +19,15 @@ import androidx.media3.session.MediaSessionService;
 public final class PlaybackService extends MediaSessionService {
     // Receiver and service both run on the main thread in the app process.
     private static PlaybackService active;
+    private static int visiblePlayers;
+    private PlaybackPower power;
     private MediaSession session;
     private ExoPlayer player;
     private WatchHistory history;
     private final Handler main=new Handler(Looper.getMainLooper());
-    private final Runnable tick=()->save(false);
+    private MediaItem tracked;
+    private Source trackedSource;
+    private final Runnable tick=()->save(false,true);
     private final Player.Listener progress=new Player.Listener() {
         @Override public void onPositionDiscontinuity(Player.PositionInfo oldPosition,
                 Player.PositionInfo newPosition,int reason){
@@ -43,12 +48,13 @@ public final class PlaybackService extends MediaSessionService {
         history=new WatchHistory(this);
         player=new ExoPlayer.Builder(this,new DefaultRenderersFactory(this).setEnableDecoderFallback(true))
                 .setSeekParameters(SeekParameters.EXACT)
-                .setWakeMode(C.WAKE_MODE_NETWORK)
+                .setWakeMode(C.WAKE_MODE_LOCAL)
                 .setHandleAudioBecomingNoisy(true)
                 .setSeekBackIncrementMs(10000)
                 .setSeekForwardIncrementMs(10000)
                 .build();
         player.addListener(progress);
+        power=new PlaybackPower(this,player,visiblePlayers>0);
         applyAudioPolicy();
         Settings.preferences(this).registerOnSharedPreferenceChangeListener(listener);
         Intent show=new Intent(this,PlayerActivity.class).setAction(PlayerActivity.RESUME)
@@ -69,6 +75,10 @@ public final class PlaybackService extends MediaSessionService {
         active=this;
     }
     static boolean hasVideo(){return active!=null&&active.player.getCurrentMediaItem()!=null;}
+    static void videoWindow(boolean shown){
+        visiblePlayers=Math.max(0,visiblePlayers+(shown?1:-1));
+        if(active!=null)active.power.setVisible(visiblePlayers>0);
+    }
     // Read the player itself on its application thread. A controller in a stopped
     // activity can have an older timestamp than the background media session.
     static WatchHistory.Entry current(){
@@ -84,9 +94,15 @@ public final class PlaybackService extends MediaSessionService {
     static void checkpoint(){
         if(active!=null)active.save(false);
     }
-    private void save(boolean seek){
+    private void save(boolean seek){save(seek,false);}
+    private void save(boolean seek,boolean periodic){
         main.removeCallbacks(tick);
-        Source source=Source.from(player.getCurrentMediaItem());
+        MediaItem item=player.getCurrentMediaItem();
+        if(item!=tracked){
+            tracked=item;
+            trackedSource=Source.from(item);
+        }
+        Source source=trackedSource;
         if(source==null||player.isCurrentMediaItemLive())return;
         if(player.getPlaybackState()==Player.STATE_ENDED){
             history.finish(source);
@@ -95,7 +111,8 @@ public final class PlaybackService extends MediaSessionService {
         if(player.getPlayerError()!=null)return;
         if(seek||player.getPlaybackState()==Player.STATE_READY
                 ||(player.getPlaybackState()==Player.STATE_BUFFERING&&player.getContentPosition()>0)){
-            history.save(source,player.getContentPosition(),player.getContentDuration());
+            if(periodic)history.playing(source,player.getContentPosition(),player.getContentDuration());
+            else history.save(source,player.getContentPosition(),player.getContentDuration());
         }
         if(player.isPlaying())main.postDelayed(tick,2000);
     }
@@ -141,6 +158,7 @@ public final class PlaybackService extends MediaSessionService {
         save(false);
         main.removeCallbacks(tick);
         player.removeListener(progress);
+        power.release(this);
         if(active==this)active=null;
         Settings.preferences(this).unregisterOnSharedPreferenceChangeListener(listener);
         if(session!=null) { player.release();session.release();session=null; }

@@ -68,7 +68,7 @@ public final class TimerReceiver extends BroadcastReceiver {
             int duration=checkIn?CHECK_MS:ALERT_MS;
             lock.acquire(duration+2000L);
             resume=held==null?PlaybackService.holdForAlert():held;
-            if(ring) {
+            if(ring&&AlertAudio.canSound(context)) {
                 try {
                     tone=new AlertAudio(context,AlertAudio.clip(context,checkIn));
                 } catch(IOException|RuntimeException ignored) { /* Keep vibration if audio is unavailable. */ }

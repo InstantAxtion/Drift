@@ -17,12 +17,14 @@ final class TimerDisplay implements Runnable, SharedPreferences.OnSharedPreferen
     }
 
     void start() {
+        if(visible)return;
         visible = true;
         timer.observe(this);
         run();
     }
 
     void stop() {
+        if(!visible)return;
         visible = false;
         timer.unobserve(this);
         handler.removeCallbacks(this);

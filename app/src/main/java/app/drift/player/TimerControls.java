@@ -121,7 +121,7 @@ final class TimerControls {
             updateHint();
         });
         u.gap(body,12);
-        body.addView(u.text("Sound uses media volume. Drift prefers Bluetooth and can play through your phone when disconnected.",14,MUTED,false));
+        body.addView(u.text("Sound uses Bluetooth first, then your phone. On calls, alerts use 50% if muted, vibration only if unmuted, or 25% if mute status is unknown.",14,MUTED,false));
     }
     void refreshOptions(){
         modes.check(modes.getChildAt(timer.ring()?1:0).getId());

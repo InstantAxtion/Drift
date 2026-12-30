@@ -51,6 +51,56 @@ public class AlertAudioTest {
             audio.close();
         }
     }
+    @Test @Config(sdk={33,35}) public void callVolumeTracksConfirmedMuteAndPrivateInternetCallMute(){
+        assertEquals(1f,AlertAudio.gain(manager,AudioManager.MODE_NORMAL,false),0);
+        assertEquals(.25f,AlertAudio.callGain(AudioManager.MODE_IN_CALL,null),0);
+        manager.setMicrophoneMute(false);
+        assertEquals(0f,AlertAudio.gain(manager,AudioManager.MODE_IN_CALL,false),0);
+        // VoIP apps can mute locally while the system microphone stays open.
+        assertEquals(.25f,AlertAudio.gain(manager,AudioManager.MODE_IN_COMMUNICATION,false),0);
+        assertEquals(.25f,AlertAudio.gain(manager,AudioManager.MODE_NORMAL,true),0);
+        manager.setMicrophoneMute(true);
+        assertEquals(.5f,AlertAudio.gain(manager,AudioManager.MODE_IN_COMMUNICATION,true),0);
+        assertEquals(.5f,AlertAudio.gain(manager,AudioManager.MODE_IN_CALL,false),0);
+        assertEquals(1f,AlertAudio.gain(manager,AudioManager.MODE_NORMAL,false),0);
+        manager.setMicrophoneMute(false);
+    }
+    @Test public void voicePlaybackCanIdentifyAnInternetCallEvenWhenModeIsNormal(){
+        var voice=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).build();
+        shadowOf(manager).setActivePlaybackConfigurationsFor(List.of(AlertAudio.MEDIA,voice));
+        assertTrue(AlertAudio.voiceActive(manager));
+        shadowOf(manager).setActivePlaybackConfigurationsFor(List.of(AlertAudio.MEDIA));
+        assertFalse(AlertAudio.voiceActive(manager));
+    }
+    @Test public void unmutedPhoneCallsVibrateWithoutCreatingAudioOrChangingPhoneVolume(){
+        int before=manager.getStreamVolume(AudioManager.STREAM_MUSIC);
+        IntervalTimer timer=new IntervalTimer(app);
+        timer.ring(true);
+        manager.setMode(AudioManager.MODE_IN_CALL);
+        manager.setMicrophoneMute(false);
+        List<Integer> clips=new ArrayList<>();
+        ShadowAudioTrack.OnAudioDataWrittenListener capture=(track,data,format)->clips.add(data.length);
+        ShadowAudioTrack.addAudioDataListener(capture);
+        try {
+            for(boolean checkIn:new boolean[]{true,false}){
+                timer.checkIns(checkIn);
+                new TimerReceiver().onReceive(app,new android.content.Intent(TimerReceiver.PREVIEW));
+                assertTrue(shadowOf(app.getSystemService(Vibrator.class)).isVibrating());
+                TimerReceiver.silence();
+            }
+            assertTrue(clips.isEmpty());
+            assertEquals(before,manager.getStreamVolume(AudioManager.STREAM_MUSIC));
+            manager.setMicrophoneMute(true);
+            new TimerReceiver().onReceive(app,new android.content.Intent(TimerReceiver.PREVIEW));
+            assertEquals(List.of(144_000),clips);
+            assertEquals(before,manager.getStreamVolume(AudioManager.STREAM_MUSIC));
+        } finally {
+            TimerReceiver.silence();
+            ShadowAudioTrack.removeAudioDataListener(capture);
+            manager.setMicrophoneMute(false);
+            manager.setMode(AudioManager.MODE_NORMAL);
+        }
+    }
     @Test public void turnSoundOffForBothAudibleAlarms() {
         shadowOf(app.getSystemService(AlarmManager.class)).setCanScheduleExactAlarms(true);
         IntervalTimer timer=new IntervalTimer(app,SystemClock::elapsedRealtime);
