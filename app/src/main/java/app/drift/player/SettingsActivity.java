@@ -1,11 +1,9 @@
 package app.drift.player;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -45,14 +43,11 @@ public final class SettingsActivity extends Activity {
         u.pad(update,14,12);
         update.addView(u.icon("M20 11A8 8 0 1 0 19 16M20 5V11H14",LILAC,20),u.lp(25,25));
         u.gap(update,10);
-        update.addView(u.text("Check for updates",15,LILAC,true),u.grow());
+        update.addView(u.text("Automatic updates",15,LILAC,true),u.grow());
         update.addView(u.text("v"+BuildConfig.VERSION_NAME,14,MUTED,false));
         u.gap(update,9);
-        update.addView(u.icon(OUT,MUTED,17),u.lp(20,20));
-        u.action(update,Color.TRANSPARENT,16,v->{
-            try {startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/InstantAxtion/Drift/releases/latest")));}
-            catch(ActivityNotFoundException e){u.toast("Open github.com/InstantAxtion/Drift/releases/latest in a browser.");}
-        });
+        update.addView(u.icon(RIGHT,MUTED,17),u.lp(20,20));
+        u.action(update,Color.TRANSPARENT,16,v->startActivity(new Intent(this,UpdatesActivity.class)));
         page.addView(update,u.lp(MATCH,WRAP));
     }
     private void line(LinearLayout parent) {

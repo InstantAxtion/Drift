@@ -35,7 +35,7 @@ public class TimerScreenTest {
         while(!v.isClickable())v=(View)v.getParent();
         v.performClick();
     }
-    @Test public void timerRunsWithoutVideoAndOpensLatestRelease() throws Exception {
+    @Test public void timerRunsWithoutVideoAndUpdatesStayInDrift() throws Exception {
         Application app=RuntimeEnvironment.getApplication();
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS);
         shadowOf(app.getSystemService(AlarmManager.class)).setCanScheduleExactAlarms(true);
@@ -51,8 +51,8 @@ public class TimerScreenTest {
             assertEquals(TimerActivity.class.getName(),shadowOf(home.get()).getNextStartedActivity().getComponent().getClassName());
         }
         try(var settings=Robolectric.buildActivity(SettingsActivity.class).setup()){
-            click(settings.get().getWindow().getDecorView(),"Check for updates");
-            assertEquals("https://github.com/InstantAxtion/Drift/releases/latest",shadowOf(settings.get()).getNextStartedActivity().getDataString());
+            click(settings.get().getWindow().getDecorView(),"Automatic updates");
+            assertEquals(UpdatesActivity.class.getName(),shadowOf(settings.get()).getNextStartedActivity().getComponent().getClassName());
         }
         try(var screen=Robolectric.buildActivity(TimerActivity.class).setup()){
             View root=screen.get().getWindow().getDecorView();

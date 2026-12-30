@@ -44,6 +44,7 @@ public final class TimerReceiver extends BroadcastReceiver {
         current=new Alert(app,goAsync());
         current.play(app,ring,checkIn,held);
     }
+    static boolean alerting(){return current!=null;}
     static void silence(){ if(current!=null)current.finish(); }
     static void mute(){ if(current!=null)current.mute(); }
 

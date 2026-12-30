@@ -48,6 +48,7 @@ public final class PlaybackService extends MediaSessionService {
                 }).build();
         active=this;
     }
+    static boolean hasVideo(){return active!=null&&active.player.getCurrentMediaItem()!=null;}
     static Runnable holdForAlert() {
         PlaybackService service=active;
         if(service==null) return ()->{};

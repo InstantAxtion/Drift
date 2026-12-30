@@ -33,7 +33,19 @@ Drift requests full track gain and maximum vibration amplitude. Sound uses Andro
 
 The large countdown is the main part of the notification. Expand it to see the alert mode and controls. The timer follows elapsed time through screen lock and uses the original start time to schedule each 12-minute interval. A delayed alarm does not shift all later alerts. Android can still delay actual delivery under power restrictions.
 
-Tap **Settings → Check for updates** for the latest GitHub release. Open the APK from the release description and choose **Update**. You can install this version over earlier Drift releases.
+## Set up automatic updates
+
+Install Drift 2.3 once over your current version. Open **Settings → Automatic updates**. Updates from the private repository need read access on your phone.
+
+1. Tap **Create GitHub token**. On GitHub, choose **Only select repositories** and select **InstantAxtion/Drift**. Under **Repository permissions**, set **Contents** to **Read-only**. GitHub also grants read access to metadata. Choose an expiration and generate the fine-grained token.
+2. Copy it into Drift on your phone and tap **Enable automatic updates**. Keep it out of chat. Drift verifies access, then saves the token encrypted with Android Keystore on this phone. Only GitHub’s API receives the token.
+3. Tap **Allow installs** and enable **Allow from this source** for Drift. Allow notifications so you can see requests for installation approval.
+
+Drift checks when you open the home screen, at most once an hour, and asks Android to check in the background about every 12 hours. Android may defer background jobs. **Check now** runs an extra check inside Drift. Downloads can use mobile data.
+
+Drift checks the latest stable GitHub release, downloads the APK from the specific release commit, then verifies the SHA-256 checksum, package name, version and signing certificate. Installation waits while a video or alert is active. Android 12 and newer can allow automatic self-updates. When approval is required, tap the update notification or open **Automatic updates** and confirm in Android. Versions before Android 12 require confirmation.
+
+Use the switch to pause automatic checks. **Disconnect GitHub** clears local update access. To renew an expired token, disconnect and repeat setup. To revoke the token itself, delete it from your GitHub account.
 
 ## Save an episode
 

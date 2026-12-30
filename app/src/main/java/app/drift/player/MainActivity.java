@@ -89,6 +89,7 @@ public final class MainActivity extends Activity {
     @Override protected void onStart(){
         super.onStart();
         timerDisplay.start();
+        Updates.onOpen(this);
     }
     @Override protected void onStop(){
         timerDisplay.stop();
