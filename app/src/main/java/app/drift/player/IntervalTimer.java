@@ -80,8 +80,7 @@ final class IntervalTimer {
             return;
         }
         long at=nextCheckIn(wallTime.getAsLong(),ZoneId.systemDefault());
-        // A user-visible wall-clock alarm keeps the two schedules independent
-        // of Android's per-app idle quota for the 12-minute wakeup.
+        // Keep check-ins on local clock time even when a wakeup is delivered late.
         alarms.setAlarmClock(new AlarmManager.AlarmClockInfo(at,openTimer()),action(CHECK_IN));
         prefs.edit().putLong("checkAt",at).apply();
     }
@@ -92,7 +91,11 @@ final class IntervalTimer {
     boolean fireCheckIn(){
         long at=checkAt();
         if(!running()||!checkIns()||at==0||wallTime.getAsLong()<at)return false;
+        // Reuse FIRE's PendingIntent to replace the old alarm. Count a full
+        // interval from delivery, even if Android delayed the check-in.
+        long nextInterval=SystemClock.elapsedRealtime()+PERIOD;
         syncCheckIn();
+        schedule(nextInterval);
         return true;
     }
     void restoreAfterUpdate(){

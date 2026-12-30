@@ -60,7 +60,7 @@ public class TimerScreenTest {
             click(root,"Ring + vibrate");
             root.jumpDrawablesToCurrentState();
             assertTrue(timer.ring());
-            assertNotNull(find(root,"Special ring, voice and vibration"));
+            assertNotNull(find(root,"Special ring, voice and vibration\nRestarts the 12-minute timer"));
             click(root,"Test alert");
             shadowOf(android.os.Looper.getMainLooper()).idle();
             assertTrue(shadowOf(app.getSystemService(android.os.Vibrator.class)).isVibrating());

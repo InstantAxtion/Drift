@@ -25,10 +25,9 @@ public final class TimerReceiver extends BroadcastReceiver {
             } else if(PREVIEW.equals(action)){
                 if(current==null)play(context,timer.ring(),timer.checkIns());
             } else if(IntervalTimer.FIRE.equals(action)||IntervalTimer.CHECK_IN.equals(action)){
-                // Consume both due alarms in either delivery order. One check-in wins a tie.
+                // Whichever broadcast arrives first, a due check-in replaces the interval.
                 boolean checkIn=timer.fireCheckIn();
-                boolean interval=timer.fire();
-                if(!checkIn&&(!interval||current!=null))return;
+                if(!checkIn&&(!timer.fire()||current!=null))return;
                 play(context,timer.ring(),checkIn);
             }
         } catch(SecurityException denied) { timer.stop(); silence(); }
