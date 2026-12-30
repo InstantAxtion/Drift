@@ -99,6 +99,22 @@ final class Ui {
         b.setMinimumHeight(d(48));
         return b;
     }
+    Switch toggle() {
+        Switch toggle=new Switch(a) {
+            final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas canvas) {
+                float center=getHeight()/2f;
+                float mid=getWidth()/2f;
+                float radius=d(13);
+                paint.setColor(isChecked()?LILAC:0xff555466);
+                canvas.drawRoundRect(mid-d(22),center-radius,mid+d(22),center+radius,radius,radius,paint);
+                paint.setColor(isChecked()?INK:0xffe5e5ee);
+                boolean right=isChecked()!=(getLayoutDirection()==View.LAYOUT_DIRECTION_RTL);
+                canvas.drawCircle(mid+(right?1:-1)*d(9),center,d(10),paint);
+            }
+        };
+        return toggle;
+    }
     LinearLayout screen() {
         ScrollView scroll=new ScrollView(a);
         scroll.setBackgroundColor(BG);

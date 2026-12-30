@@ -20,6 +20,9 @@ final class TimerControls {
     final IntervalTimer timer;
     private final Ui u;
     private final Activity host;
+    private RadioGroup modes;
+    private Switch checks;
+    private TextView checkHint;
 
     TimerControls(Activity activity) {
         host=activity;
@@ -78,19 +81,67 @@ final class TimerControls {
             choices.addView(choice,new RadioGroup.LayoutParams(MATCH,WRAP));
             if(timer.ring()==(i==1)) choices.check(choice.getId());
         }
-        choices.setOnCheckedChangeListener((group,id)->timer.ring(group.getChildAt(1).getId()==id));
         return choices;
     }
+    void options(LinearLayout body){
+        LinearLayout panel=u.column();
+        panel.setBackground(u.surface(PANEL,20));
+        u.pad(panel,15,6);
+        modes=sounds();
+        panel.addView(modes,u.lp(MATCH,WRAP));
+        View divider=new View(host);
+        divider.setBackgroundColor(LINE);
+        panel.addView(divider,new LinearLayout.LayoutParams(MATCH,1));
+        LinearLayout row=u.row();
+        LinearLayout copy=u.column();
+        u.pad(copy,4,13);
+        String label="Check-ins at :28 and :58";
+        copy.addView(u.text(label,16,WHITE,true));
+        u.gap(copy,4);
+        checkHint=u.text("",13,MUTED,false);
+        copy.addView(checkHint);
+        row.addView(copy,u.grow());
+        u.gap(row,4);
+        checks=u.toggle();
+        checks.setContentDescription(label);
+        row.addView(checks,u.lp(48,48));
+        u.action(row,android.graphics.Color.TRANSPARENT,16,v->checks.toggle());
+        panel.addView(row,u.lp(MATCH,WRAP));
+        body.addView(panel,u.lp(MATCH,WRAP));
+        refreshOptions();
+        modes.setOnCheckedChangeListener((group,id)->{
+            timer.ring(group.getChildAt(1).getId()==id);
+            updateHint();
+        });
+        checks.setOnCheckedChangeListener((button,enabled)->{
+            if(timer.checkIns()!=enabled) {
+                try {timer.checkIns(enabled);}
+                catch(SecurityException denied){stop();u.toast("Allow alarms and reminders in Android settings.");}
+            }
+            updateHint();
+        });
+        u.gap(body,12);
+        body.addView(u.text("Sound uses media volume. Drift prefers Bluetooth and can play through your phone when disconnected.",14,MUTED,false));
+    }
+    void refreshOptions(){
+        modes.check(modes.getChildAt(timer.ring()?1:0).getId());
+        checks.setChecked(timer.checkIns());
+        updateHint();
+    }
+    private void updateHint(){
+        checkHint.setText(!timer.checkIns()?"Off":timer.ring()?"Special ring, voice and vibration":"Long vibration pattern");
+    }
     void showPlayerOptions(){
+        ScrollView scroll=new ScrollView(host);
         LinearLayout body=u.column();
-        u.pad(body,19,6);
-        body.addView(sounds(),u.lp(MATCH,WRAP));
-        u.gap(body,6);
-        body.addView(u.text("Alerts last 3 seconds. Ring uses your alarm volume. The timer repeats until stopped.",14,MUTED,false));
+        scroll.addView(body);
+        u.pad(body,19,10);
+        body.addView(u.text("Alerts pause your video briefly. The timer keeps running when you close it.",14,MUTED,false));
+        u.gap(body,12);
+        options(body);
         AlertDialog.Builder dialog=new AlertDialog.Builder(host)
                 .setTitle("12-minute timer")
-                .setMessage("Drift pauses the video for each alert, then resumes it.")
-                .setView(body)
+                .setView(scroll)
                 .setPositiveButton(timer.running()?"Pause":timer.paused()?"Resume":"Turn on",(d,w)->toggle())
                 .setNegativeButton(timer.active()?"Close":"Leave off",null);
         if(timer.active())dialog.setNeutralButton("Stop",(d,w)->stop());

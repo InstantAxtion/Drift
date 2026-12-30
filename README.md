@@ -20,8 +20,16 @@ Open the **Settings** gear for playback, help and app updates. The three playbac
 - **Timer only** works on its own. Pick **Vibrate only** or **Ring + vibrate**, then tap **Start timer**.
 - **Player + timer** opens automatically from Stremio. Tap the video, then **Timer off** to choose a mode and turn it on. Leave it off for uninterrupted playback.
 - Allow notifications so the countdown and **Pause**, **Resume** and **Stop** controls are available outside Drift. If Android asks for **Alarms and reminders**, grant it for precise timing.
-- Every 12 minutes, five strong pulses last about three seconds. A playing Drift video pauses for the alert and resumes afterward. A paused video stays paused. The timer runs until you stop it, including after you close a video. Restart the timer after rebooting the phone.
-- Drift requests maximum vibration amplitude and full alert gain. Actual intensity depends on the hardware and Android settings. Adjust **Alarm volume** on the phone before testing. Do Not Disturb and active calls can affect alerts.
+- Every 12 minutes, five strong pulses last about three seconds. The timer continues after you close a video or leave Stremio. Opening another episode shows the same countdown. Pausing the timer freezes the remaining time, and stopping it clears the countdown. Restart the timer after rebooting the phone.
+- **Check-ins at :28 and :58** starts enabled. While the timer runs, check-ins follow local time, for example 8:58, 9:28, then 9:58. Android may show the next check-in as an upcoming alarm. Pause or stop the timer to suspend both schedules. You can also turn off just the check-ins.
+- With **Ring + vibrate**, check-ins play a distinct ring followed by “Hunter, it’s time to check in.” The recording works offline. **Vibrate only** keeps both reminders silent and gives check-ins a longer vibration pattern.
+- Both reminders briefly pause a playing Drift video and resume it afterward. A paused video stays paused. If the reminders coincide, you get one check-in and the 12-minute schedule stays on track.
+
+### Test the sound
+
+Connect your earbuds, set a comfortable **media volume**, then open **Timer only → Test alert**. This previews a check-in when enabled, or the regular alert otherwise. Testing leaves the countdown unchanged.
+
+Drift requests full track gain and maximum vibration amplitude. Sound uses Android’s media route to avoid mirroring alarms to the speaker. Drift prefers connected Bluetooth audio. If no Bluetooth output is detected, the normal media output, including the phone speaker, can play the alert. If Android reports a Bluetooth connection but routes audio to the speaker, Drift mutes the conflicting output. Android controls the final route, loudness and vibration. Active calls and Do Not Disturb can affect delivery.
 
 The large countdown is the main part of the notification. Expand it to see the alert mode and controls. The timer follows elapsed time through screen lock and uses the original start time to schedule each 12-minute interval. A delayed alarm does not shift all later alerts. Android can still delay actual delivery under power restrictions.
 

@@ -60,6 +60,17 @@ public class TimerScreenTest {
             click(root,"Ring + vibrate");
             root.jumpDrawablesToCurrentState();
             assertTrue(timer.ring());
+            assertNotNull(find(root,"Special ring, voice and vibration"));
+            click(root,"Test alert");
+            shadowOf(android.os.Looper.getMainLooper()).idle();
+            assertTrue(shadowOf(app.getSystemService(android.os.Vibrator.class)).isVibrating());
+            assertFalse(timer.active());
+            assertTrue(shadowOf(app.getSystemService(AlarmManager.class)).getScheduledAlarms().isEmpty());
+            TimerReceiver.silence();
+            click(root,"Check-ins at :28 and :58");
+            assertFalse(timer.checkIns());
+            click(root,"Check-ins at :28 and :58");
+            assertTrue(timer.checkIns());
             click(root,"Start timer");
             assertTrue(timer.running());
             root.measure(View.MeasureSpec.makeMeasureSpec(780,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(1680,View.MeasureSpec.EXACTLY));

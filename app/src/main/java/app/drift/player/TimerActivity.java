@@ -1,6 +1,7 @@
 package app.drift.player;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.*;
 import android.os.Bundle;
 import android.view.*;
@@ -25,6 +26,12 @@ public final class TimerActivity extends Activity {
         header.addView(u.tool("Back",BACK,v->finish()),u.lp(48,48));
         u.gap(header,6);
         header.addView(u.text("Timer",25,WHITE,true),u.grow());
+        TextView test=u.text("Test alert",15,LILAC,true);
+        test.setGravity(Gravity.CENTER);
+        u.pad(test,16,0);
+        u.action(test,PANEL,24,v->sendBroadcast(new Intent(this,TimerReceiver.class)
+                .setAction(TimerReceiver.PREVIEW)));
+        header.addView(test,u.lp(WRAP,48));
         page.addView(header,u.lp(MATCH,58));
         u.gap(page,12);
         FrameLayout clock=new FrameLayout(this);
@@ -62,15 +69,12 @@ public final class TimerActivity extends Activity {
         u.gap(page,14);
         buttons=u.row();
         page.addView(buttons,u.lp(MATCH,WRAP));
-        u.gap(page,26);
+        u.gap(page,21);
         page.addView(u.text("Alert every 12 minutes",19,WHITE,true));
         u.gap(page,14);
-        RadioGroup modes=controls.sounds();
-        modes.setBackground(u.surface(PANEL,20));
-        u.pad(modes,15,8);
-        page.addView(modes,u.lp(MATCH,WRAP));
-        u.gap(page,14);
-        TextView detail=u.text("Each alert lasts 3 seconds. Ring follows your phone’s alarm volume. If a Drift video is playing, it pauses during the alert and resumes afterward.",14,MUTED,false);
+        controls.options(page);
+        u.gap(page,10);
+        TextView detail=u.text("Drift pauses your video during alerts, then resumes it. Closing the video keeps the timer running.",14,MUTED,false);
         detail.setLineSpacing(0,1.2f);
         page.addView(detail);
         render();
@@ -96,6 +100,6 @@ public final class TimerActivity extends Activity {
         if(request==TimerControls.NOTIFICATIONS)controls.start();
     }
     @Override protected void onStart(){super.onStart();timerDisplay.start();}
-    @Override protected void onResume(){super.onResume();controls.timer.post();}
+    @Override protected void onResume(){super.onResume();controls.refreshOptions();controls.timer.post();}
     @Override protected void onStop(){timerDisplay.stop();super.onStop();}
 }

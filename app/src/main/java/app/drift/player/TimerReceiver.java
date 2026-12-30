@@ -2,31 +2,52 @@ package app.drift.player;
 
 import android.content.*;
 import android.media.AudioAttributes;
-import android.media.AudioFormat;
-import android.media.AudioTrack;
 import android.os.*;
+import java.io.IOException;
 
 public final class TimerReceiver extends BroadcastReceiver {
     static final int ALERT_MS=3000;
+    static final int CHECK_MS=3500;
+    static final String PREVIEW="drift.PREVIEW";
     private static Alert current;
 
     @Override public void onReceive(Context context,Intent intent) {
-        IntervalTimer timer=new IntervalTimer(context);
-        String action=intent.getAction();
+        handle(context,intent.getAction(),new IntervalTimer(context));
+    }
+    void handle(Context context,String action,IntervalTimer timer) {
         try {
             if(IntervalTimer.STOP.equals(action)) { timer.stop(); silence(); }
             else if(IntervalTimer.PAUSE.equals(action)) { timer.pause(); silence(); }
             else if(IntervalTimer.RESUME.equals(action)&&timer.paused()) timer.start();
-            else if(IntervalTimer.FIRE.equals(action)&&timer.fire()) {
-                silence();
-                current=new Alert(context.getApplicationContext(),goAsync());
-                current.play(timer.ring());
+            else if(Intent.ACTION_MY_PACKAGE_REPLACED.equals(action))timer.restoreAfterUpdate();
+            else if(Intent.ACTION_TIME_CHANGED.equals(action)||Intent.ACTION_TIMEZONE_CHANGED.equals(action)){
+                if(timer.running())timer.syncCheckIn();
+            } else if(PREVIEW.equals(action)){
+                if(current==null)play(context,timer.ring(),timer.checkIns());
+            } else if(IntervalTimer.FIRE.equals(action)||IntervalTimer.CHECK_IN.equals(action)){
+                // Consume both due alarms in either delivery order. One check-in wins a tie.
+                boolean checkIn=timer.fireCheckIn();
+                boolean interval=timer.fire();
+                if(!checkIn&&(!interval||current!=null))return;
+                play(context,timer.ring(),checkIn);
             }
         } catch(SecurityException denied) { timer.stop(); silence(); }
     }
+    private void play(Context context,boolean ring,boolean checkIn){
+        Runnable held=null;
+        if(current!=null){
+            held=current.resume;
+            current.resume=null;
+            current.finish();
+        }
+        Context app=context.getApplicationContext();
+        current=new Alert(app,goAsync());
+        current.play(app,ring,checkIn,held);
+    }
     static void silence(){ if(current!=null)current.finish(); }
+    static void mute(){ if(current!=null)current.mute(); }
 
-    // Retain the broadcast for just the three-second alert. Android owns the countdown
+    // Retain the broadcast for just the short alert. Android owns the countdown
     // between intervals, so there is no polling service or all-day wake lock.
     private static final class Alert {
         final PendingResult broadcast;
@@ -34,7 +55,7 @@ public final class TimerReceiver extends BroadcastReceiver {
         final Vibrator vibrator;
         final Handler handler=new Handler(Looper.getMainLooper());
         final Runnable timeout=this::finish;
-        AudioTrack tone;
+        AlertAudio tone;
         Runnable resume;
         boolean done;
         Alert(Context context,PendingResult broadcast){
@@ -42,29 +63,30 @@ public final class TimerReceiver extends BroadcastReceiver {
             lock=context.getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Drift:Interval");
             vibrator=context.getSystemService(Vibrator.class);
         }
-        void play(boolean ring) {
-            handler.postDelayed(timeout,ALERT_MS);
-            lock.acquire(ALERT_MS+2000L);
-            resume=PlaybackService.holdForAlert();
+        void play(Context context,boolean ring,boolean checkIn,Runnable held) {
+            int duration=checkIn?CHECK_MS:ALERT_MS;
+            lock.acquire(duration+2000L);
+            resume=held==null?PlaybackService.holdForAlert():held;
+            if(ring) {
+                try {
+                    tone=new AlertAudio(context,AlertAudio.clip(context,checkIn));
+                } catch(IOException|RuntimeException ignored) { /* Keep vibration if audio is unavailable. */ }
+            }
+            handler.postDelayed(timeout,duration);
             AudioAttributes attributes=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
             try {
                 if(vibrator!=null&&vibrator.hasVibrator()) {
-                    long[] times={460,140,460,140,460,140,460,140,460};
-                    int[] power={255,0,255,0,255,0,255,0,255};
+                    long[] times=checkIn?new long[]{880,150,880,150,880,150,410}
+                            :new long[]{460,140,460,140,460,140,460,140,460};
+                    int[] power=new int[times.length];
+                    for(int i=0;i<power.length;i+=2)power[i]=255;
                     vibrator.vibrate(VibrationEffect.createWaveform(times,power,-1),attributes);
                 }
             } catch(RuntimeException ignored) { /* Hardware may not support vibration. */ }
-            if(!ring)return;
-            try {
-                short[] samples=pulses();
-                tone=new AudioTrack.Builder().setAudioAttributes(attributes)
-                        .setAudioFormat(new AudioFormat.Builder().setSampleRate(24000)
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                        .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(samples.length*2).build();
-                tone.setVolume(AudioTrack.getMaxVolume());
-                if(tone.write(samples,0,samples.length)>0) tone.play();
-            } catch(RuntimeException ignored) { /* The call or audio output can be unavailable. */ }
+        }
+        void mute(){
+            if(tone!=null){tone.close();tone=null;}
         }
         void finish(){
             if(done)return;
@@ -72,7 +94,7 @@ public final class TimerReceiver extends BroadcastReceiver {
             current=null;
             handler.removeCallbacks(timeout);
             try {
-                if(tone!=null) tone.release();
+                mute();
                 if(vibrator!=null)vibrator.cancel();
             } finally {
                 try {if(resume!=null) resume.run();}

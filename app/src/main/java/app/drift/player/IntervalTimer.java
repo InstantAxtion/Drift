@@ -8,12 +8,18 @@ import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
+import java.util.function.LongSupplier;
 
 final class IntervalTimer {
     // Round up partial seconds on all surfaces. Only the display uses this offset.
     private static final long ROUND_UP_MS=999L;
     static final long PERIOD=12*60*1000L;
+    static final String CHECK_IN="drift.CHECK_IN";
     static final String FIRE="drift.FIRE", STOP="drift.STOP", PAUSE="drift.PAUSE", RESUME="drift.CONTINUE";
     private static final String CHANNEL="interval_timer";
     private static final int NOTIFICATION=1200;
@@ -21,15 +27,20 @@ final class IntervalTimer {
     private final SharedPreferences prefs;
     private final AlarmManager alarms;
     private final NotificationManager notifications;
+    private final LongSupplier wallTime;
 
     IntervalTimer(Context host) {
+        this(host,System::currentTimeMillis);
+    }
+    IntervalTimer(Context host,LongSupplier wallTime) {
+        this.wallTime=wallTime;
         context=host.getApplicationContext();
         alarms=context.getSystemService(AlarmManager.class);
         notifications=context.getSystemService(NotificationManager.class);
         prefs=context.getSharedPreferences("intervals",Context.MODE_PRIVATE);
         int boot=Settings.Global.getInt(context.getContentResolver(),Settings.Global.BOOT_COUNT,0);
         if(boot!=prefs.getInt("boot",-1)) {
-            prefs.edit().remove("until").remove("remaining").putInt("boot",boot).apply();
+            prefs.edit().remove("until").remove("remaining").remove("checkAt").putInt("boot",boot).apply();
         }
     }
     void observe(SharedPreferences.OnSharedPreferenceChangeListener listener) {
@@ -44,7 +55,51 @@ final class IntervalTimer {
     boolean ring(){return prefs.getBoolean("ring",false);}
     void ring(boolean enabled) {
         prefs.edit().putBoolean("ring",enabled).apply();
+        if(!enabled) TimerReceiver.mute();
         if(active()) post();
+    }
+    boolean checkIns(){return prefs.getBoolean("checkIns",true);}
+    void checkIns(boolean enabled) {
+        prefs.edit().putBoolean("checkIns",enabled).apply();
+        if(running()) syncCheckIn();
+    }
+    long checkAt(){return prefs.getLong("checkAt",0);}
+    static long nextCheckIn(long now,ZoneId zone){
+        ZonedDateTime minute=Instant.ofEpochMilli(now).atZone(zone).truncatedTo(ChronoUnit.MINUTES);
+        // Advance on the instant timeline so both occurrences of a repeated hour work.
+        int minutesAhead=30-(minute.getMinute()+2)%30;
+        return minute.plusMinutes(minutesAhead).toInstant().toEpochMilli();
+    }
+    private PendingIntent openTimer(){
+        return PendingIntent.getActivity(context,12,new Intent(context,TimerActivity.class)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
+    }
+    void syncCheckIn(){
+        if(!running()||!checkIns()){
+            cancelCheckIn();
+            return;
+        }
+        long at=nextCheckIn(wallTime.getAsLong(),ZoneId.systemDefault());
+        // A user-visible wall-clock alarm keeps the two schedules independent
+        // of Android's per-app idle quota for the 12-minute wakeup.
+        alarms.setAlarmClock(new AlarmManager.AlarmClockInfo(at,openTimer()),action(CHECK_IN));
+        prefs.edit().putLong("checkAt",at).apply();
+    }
+    private void cancelCheckIn(){
+        alarms.cancel(action(CHECK_IN));
+        prefs.edit().remove("checkAt").apply();
+    }
+    boolean fireCheckIn(){
+        long at=checkAt();
+        if(!running()||!checkIns()||at==0||wallTime.getAsLong()<at)return false;
+        syncCheckIn();
+        return true;
+    }
+    void restoreAfterUpdate(){
+        if(running()){
+            schedule(deadline());
+            syncCheckIn();
+        } else if(paused())post();
     }
     long deadline(){return prefs.getLong("until",0);}
     long remaining(){
@@ -68,7 +123,9 @@ final class IntervalTimer {
                 PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
     }
     void start(){
-        if(!running()) schedule(SystemClock.elapsedRealtime()+Math.max(1,remaining()));
+        if(running()) return;
+        schedule(SystemClock.elapsedRealtime()+Math.max(1,remaining()));
+        syncCheckIn();
     }
     private void schedule(long due){
         alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,due,action(FIRE));
@@ -79,11 +136,13 @@ final class IntervalTimer {
         if(!running()) return;
         long saved=remaining();
         alarms.cancel(action(FIRE));
+        cancelCheckIn();
         prefs.edit().remove("until").putLong("remaining",saved).apply();
         post();
     }
     void stop(){
         alarms.cancel(action(FIRE));
+        cancelCheckIn();
         prefs.edit().remove("until").remove("remaining").apply();
         notifications.cancel(NOTIFICATION);
     }
@@ -121,12 +180,10 @@ final class IntervalTimer {
         channel.enableVibration(false);
         notifications.createNotificationChannel(channel);
         if(!notificationsAllowed()) return;
-        PendingIntent open=PendingIntent.getActivity(context,12,new Intent(context,TimerActivity.class)
-                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder note=new Notification.Builder(context,CHANNEL)
                 .setSmallIcon(R.drawable.ic_timer).setColor(Ui.LILAC)
                 .setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_ALARM)
-                .setContentIntent(open).setShowWhen(false)
+                .setContentIntent(openTimer()).setShowWhen(false)
                 .setContentTitle(running()?"Next timer alert":"Paused  ·  "+clock(remaining()))
                 .setContentText(ring()?"Ring + vibrate":"Vibrate only")
                 .setStyle(new Notification.DecoratedCustomViewStyle())

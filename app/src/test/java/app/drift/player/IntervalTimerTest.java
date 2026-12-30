@@ -144,6 +144,7 @@ public class IntervalTimerTest {
     }
 
     @Test public void exactWakeupScheduleStaysAnchoredForTwentyFourHours() {
+        timer.checkIns(false);
         var manager=shadowOf(app.getSystemService(AlarmManager.class));
         long origin=SystemClock.elapsedRealtime();
         timer.start();

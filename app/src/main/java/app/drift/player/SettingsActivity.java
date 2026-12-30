@@ -4,9 +4,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -76,19 +74,7 @@ public final class SettingsActivity extends Activity {
         copy.addView(u.text(label,13,MUTED,false));
         row.addView(copy,u.grow());
         u.gap(row,6);
-        Switch toggle=new Switch(this) {
-            final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-            @Override protected void onDraw(Canvas canvas) {
-                float center=getHeight()/2f;
-                float mid=getWidth()/2f;
-                float radius=u.d(13);
-                paint.setColor(isChecked()?LILAC:0xff555466);
-                canvas.drawRoundRect(mid-u.d(22),center-radius,mid+u.d(22),center+radius,radius,radius,paint);
-                paint.setColor(isChecked()?INK:0xffe5e5ee);
-                boolean right=isChecked()!=(getLayoutDirection()==View.LAYOUT_DIRECTION_RTL);
-                canvas.drawCircle(mid+(right?1:-1)*u.d(9),center,u.d(10),paint);
-            }
-        };
+        Switch toggle=u.toggle();
         toggle.setChecked(available&&Settings.enabled(this,key));
         toggle.setEnabled(available);
         toggle.setContentDescription(title);
