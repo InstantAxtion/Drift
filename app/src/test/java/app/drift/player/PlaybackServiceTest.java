@@ -57,7 +57,7 @@ public class PlaybackServiceTest {
         }
     }
 
-    @Test public void reopeningFromStremioKeepsTheIntervalRestartedByTheCheckIn() {
+    @Test public void reopeningFromStremioKeepsTheOriginalIntervalAcrossCheckIns() {
         var app=RuntimeEnvironment.getApplication();
         var manager=app.getSystemService(android.app.AlarmManager.class);
         shadowOf(manager).setCanScheduleExactAlarms(true);
@@ -92,12 +92,8 @@ public class PlaybackServiceTest {
             assertTrue(timer.running());
             assertEquals(due,timer.deadline());
             android.os.SystemClock.sleep(3*60_000);
-            long delivery=android.os.SystemClock.elapsedRealtime();
             new TimerReceiver().handle(app,IntervalTimer.CHECK_IN,timer);
-            long restarted=timer.deadline();
-            // Media callbacks can advance the simulated clock during delivery.
-            assertTrue(restarted>=delivery+720_000);
-            assertTrue(restarted<=android.os.SystemClock.elapsedRealtime()+720_000);
+            assertEquals(due,timer.deadline());
             assertTrue(shadowOf(app.getSystemService(android.os.Vibrator.class)).isVibrating());
             TimerReceiver.silence();
             long following=timer.checkAt();
@@ -108,16 +104,16 @@ public class PlaybackServiceTest {
                 shadowOf(Looper.getMainLooper()).idle();
                 assertEquals("Episode 2",player.getCurrentMediaItem().mediaMetadata.title);
                 IntervalTimer reopened=new IntervalTimer(app);
-                assertEquals(restarted,reopened.deadline());
+                assertEquals(due,reopened.deadline());
                 assertEquals(following,reopened.checkAt());
-                assertEquals("10:00",IntervalTimer.clock(reopened.remaining()));
+                assertEquals("06:00",IntervalTimer.clock(reopened.remaining()));
                 assertEquals(2,shadowOf(manager).getScheduledAlarms().size());
-                android.os.SystemClock.sleep(10*60_000);
+                android.os.SystemClock.sleep(6*60_000);
                 new TimerReceiver().handle(app,IntervalTimer.FIRE,timer);
                 assertFalse(player.getPlayWhenReady());
                 TimerReceiver.silence();
                 assertTrue(player.getPlayWhenReady());
-                assertEquals(restarted+720_000,timer.deadline());
+                assertEquals(due+720_000,timer.deadline());
             }
         } finally {
             TimerReceiver.silence();

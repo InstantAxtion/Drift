@@ -89,13 +89,15 @@ final class IntervalTimer {
         prefs.edit().remove("checkAt").apply();
     }
     boolean fireCheckIn(){
-        long at=checkAt();
-        if(!running()||!checkIns()||at==0||wallTime.getAsLong()<at)return false;
-        // Reuse FIRE's PendingIntent to replace the old alarm. Count a full
-        // interval from delivery, even if Android delayed the check-in.
-        long nextInterval=SystemClock.elapsedRealtime()+PERIOD;
+        long at=checkAt(),due=deadline(),wallNow=wallTime.getAsLong();
+        if(due==0||!checkIns()||at==0||wallNow<at)return false;
+        // The check-in covers the rest of its clock minute, even when Start
+        // was pressed partway through a minute. Convert that window to elapsed
+        // time and advance only covered or overdue alerts from the original due time.
+        long through=SystemClock.elapsedRealtime()+Math.max(0,at+59_999L-wallNow);
         syncCheckIn();
-        schedule(nextInterval);
+        if(due<=through)schedule(next(due,through));
+        else ensureNotice();
         return true;
     }
     void restoreAfterUpdate(){

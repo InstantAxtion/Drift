@@ -130,7 +130,7 @@ final class TimerControls {
     }
     private void updateHint(){
         String alert=timer.ring()?"Special ring, voice and vibration":"Long vibration pattern";
-        checkHint.setText(timer.checkIns()?alert+"\nRestarts the 12-minute timer":"Off");
+        checkHint.setText(timer.checkIns()?alert+"\nKeeps your 12-minute schedule":"Off");
     }
     void showPlayerOptions(){
         ScrollView scroll=new ScrollView(host);

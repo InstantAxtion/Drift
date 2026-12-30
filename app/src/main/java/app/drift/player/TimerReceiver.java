@@ -25,7 +25,7 @@ public final class TimerReceiver extends BroadcastReceiver {
             } else if(PREVIEW.equals(action)){
                 if(current==null)play(context,timer.ring(),timer.checkIns());
             } else if(IntervalTimer.FIRE.equals(action)||IntervalTimer.CHECK_IN.equals(action)){
-                // Whichever broadcast arrives first, a due check-in replaces the interval.
+                // Both broadcasts may arrive together. Sound only the check-in on overlap.
                 boolean checkIn=timer.fireCheckIn();
                 if(!checkIn&&(!timer.fire()||current!=null))return;
                 play(context,timer.ring(),checkIn);

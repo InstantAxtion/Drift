@@ -39,8 +39,9 @@ The live position updates every two seconds in a small private file. Drift saves
 - Each 12-minute countdown ends with five strong pulses lasting about three seconds. The timer continues after you close a video or leave Stremio. Opening another episode shows the same countdown. Pausing the timer freezes the remaining time, and stopping it clears the countdown. Restart the timer after rebooting the phone.
 - **Check-ins at :28 and :58** starts enabled. While the timer runs, check-ins follow local time, for example 8:58, 9:28, then 9:58. Android may show the next check-in as an upcoming alarm. Pause or stop the timer to suspend both schedules. You can also turn off just the check-ins.
 - With **Ring + vibrate**, check-ins play a distinct ring followed by “Hunter, it’s time to check in.” The recording works offline. **Vibrate only** keeps both reminders silent and gives check-ins a longer vibration pattern.
-- Each check-in replaces the pending interval alert and starts a fresh 12-minute countdown. For example, an 8:58 check-in cancels an 8:59 alert. The next regular alerts are at 9:10 and 9:22. The 9:28 check-in starts the countdown again, so the following alert is at 9:40.
-- Both reminders briefly pause a playing Drift video and resume it afterward. A paused video stays paused. If the reminders coincide, you get one check-in.
+- Regular alerts follow the time you pressed **Start timer**. Check-ins leave the countdown running. If you start at 8:58, regular alerts ring at 9:10 and 9:22. The 9:28 check-in leaves six minutes on the clock. At 9:30, four minutes remain. The next regular alerts ring at 9:34 and 9:46.
+- If a regular alert falls in the same clock minute as a check-in, you get only the check-in. In the example above, the 9:58 check-in covers that regular alert. The next regular alert rings at 10:10. Alerts in different minutes stay separate.
+- Both reminders briefly pause a playing Drift video and resume it afterward. A paused video stays paused.
 
 ### Test the sound
 
@@ -65,7 +66,7 @@ The large countdown is the main part of the notification. Expand it to see the a
 
 Drift restores the countdown from its saved deadline after an update. If the notification disappears, reopening Drift also checks for it without restarting the timer. Allow notifications for Drift and the **12-minute timer** channel. Android can hide notifications when you force stop the app or restrict its background activity.
 
-The timer follows elapsed time through screen lock. Android can delay delivery under power restrictions. A late regular alert keeps the existing schedule, while a late check-in gives you a full 12 minutes from when it actually goes off. Check-ins stay on local clock time.
+The timer follows elapsed time through screen lock. Android can delay delivery under power restrictions. Drift skips missed repeats and keeps future alerts on the same 12-minute schedule. Check-ins stay on local clock time.
 
 ## Check for an update
 

@@ -56,7 +56,7 @@ public class CheckInTest {
         }
     }
 
-    @Test public void standaloneCheckInRestartsTheIntervalAndPausePreservesIt(){
+    @Test public void standaloneCheckInAndPauseKeepTheRemainingInterval(){
         SystemClock.setCurrentTimeMillis(utc("08:57:00"));
         timer.start();
         assertTrue(timer.checkIns());
@@ -67,8 +67,8 @@ public class CheckInTest {
         SystemClock.sleep(1);
         send(IntervalTimer.CHECK_IN);
         assertEquals(utc("09:28:00"),manager.getNextAlarmClock().getTriggerTime());
-        assertEquals("12:00",IntervalTimer.clock(timer.remaining()));
-        assertEquals(utc("09:10:00"),timer.deadline());
+        assertEquals("11:00",IntervalTimer.clock(timer.remaining()));
+        assertEquals(utc("09:09:00"),timer.deadline());
         assertFalse(timer.fireCheckIn());
         var pulse=shadowOf(app.getSystemService(Vibrator.class));
         assertTrue(pulse.isVibrating());
@@ -80,70 +80,107 @@ public class CheckInTest {
         send(IntervalTimer.CHECK_IN);
         assertFalse(pulse.isVibrating());
         send(IntervalTimer.RESUME);
-        assertEquals("12:00",IntervalTimer.clock(timer.remaining()));
+        assertEquals("11:00",IntervalTimer.clock(timer.remaining()));
         assertEquals(utc("09:58:00"),timer.checkAt());
         send(IntervalTimer.STOP);
         assertTrue(shadowOf(manager).getScheduledAlarms().isEmpty());
         assertEquals(0,timer.checkAt());
     }
 
-    @Test @Config(sdk={33,35}) public void oneMinuteLaterTheOldAlarmCannotRingOrMoveTheNewCountdown(){
-        SystemClock.setCurrentTimeMillis(utc("08:47:00"));
-        timer.start();
-        assertEquals(utc("08:59:00"),timer.deadline());
-        SystemClock.sleep(11*60_000);
-        send(IntervalTimer.CHECK_IN);
-        assertTrue(TimerReceiver.alerting());
-        assertEquals(utc("09:10:00"),timer.deadline());
-        assertEquals(2,shadowOf(manager).getScheduledAlarms().size());
-        assertEquals(timer.deadline(),shadowOf(manager).peekNextScheduledAlarm().getTriggerAtMs());
-        var notification=shadowOf(app.getSystemService(NotificationManager.class)).getAllNotifications().get(0);
+    private void assertCountdown(String expected){
+        var notification=shadowOf(app.getSystemService(NotificationManager.class)).getNotification(IntervalTimer.NOTIFICATION);
+        assertEquals(expected,IntervalTimer.clock(timer.remaining()));
         for(var row:List.of(notification.contentView,notification.bigContentView)){
             var view=row.apply(app,new android.widget.FrameLayout(app));
             android.widget.Chronometer clock=view.findViewById(R.id.countdown);
-            assertEquals("12:00",clock.getText().toString());
+            assertEquals(expected,clock.getText().toString());
             assertEquals(timer.deadline()+999,clock.getBase());
         }
-        TimerReceiver.silence();
-        SystemClock.sleep(60_000);
-        send(IntervalTimer.FIRE); // A broadcast already queued by Android.
-        assertFalse(TimerReceiver.alerting());
-        assertEquals("11:00",IntervalTimer.clock(timer.remaining()));
-        assertEquals(utc("09:10:00"),new IntervalTimer(app).deadline());
-        SystemClock.sleep(11*60_000-1);
-        send(IntervalTimer.FIRE);
-        assertFalse(TimerReceiver.alerting());
-        SystemClock.sleep(1);
-        send(IntervalTimer.FIRE);
+    }
+    private void alertAt(String time,String action,String nextRegular){
+        long delay=utc(time)-SystemClock.elapsedRealtime();
+        assertTrue(delay>0);
+        SystemClock.sleep(delay);
+        send(action);
         assertTrue(TimerReceiver.alerting());
-        assertEquals(utc("09:22:00"),timer.deadline());
+        var pulse=shadowOf(app.getSystemService(Vibrator.class));
+        assertTrue(pulse.isVibrating());
+        assertEquals(action.equals(IntervalTimer.CHECK_IN)?880:460,pulse.getPattern()[0]);
+        assertEquals(utc(nextRegular),timer.deadline());
+        assertEquals(2,shadowOf(manager).getScheduledAlarms().size());
+        assertTrue(shadowOf(manager).getScheduledAlarms().stream().anyMatch(a->
+                a.getType()==AlarmManager.ELAPSED_REALTIME_WAKEUP&&a.getTriggerAtMs()==timer.deadline()));
         TimerReceiver.silence();
-        SystemClock.sleep(12*60_000);
-        send(IntervalTimer.FIRE);
-        assertTrue(TimerReceiver.alerting());
-        TimerReceiver.silence();
-        SystemClock.sleep(6*60_000);
-        send(IntervalTimer.CHECK_IN);
-        assertTrue(TimerReceiver.alerting());
-        assertEquals(utc("09:40:00"),timer.deadline());
-        assertEquals(utc("09:58:00"),timer.checkAt());
     }
 
-    @Test public void lateCheckInStartsTwelveFullMinutesFromDelivery(){
+    @Test @Config(sdk={33,35}) public void everyTwelveMinutesFromStartWithOneCheckInAtTheOverlap(){
+        SystemClock.setCurrentTimeMillis(utc("08:58:00"));
+        timer.start();
+        alertAt("09:10:00",IntervalTimer.FIRE,"09:22:00");
+        alertAt("09:22:00",IntervalTimer.FIRE,"09:34:00");
+        alertAt("09:28:00",IntervalTimer.CHECK_IN,"09:34:00");
+        assertCountdown("06:00");
+        SystemClock.sleep(2*60_000);
+        assertCountdown("04:00");
+        assertEquals(utc("09:34:00"),new IntervalTimer(app).deadline());
+        SystemClock.sleep(4*60_000-1);
+        send(IntervalTimer.FIRE);
+        assertFalse(TimerReceiver.alerting());
+        alertAt("09:34:00",IntervalTimer.FIRE,"09:46:00");
+        alertAt("09:46:00",IntervalTimer.FIRE,"09:58:00");
+        alertAt("09:58:00",IntervalTimer.CHECK_IN,"10:10:00");
+        send(IntervalTimer.FIRE);
+        assertFalse(TimerReceiver.alerting());
+        assertCountdown("12:00");
+        assertEquals(utc("10:28:00"),timer.checkAt());
+        alertAt("10:10:00",IntervalTimer.FIRE,"10:22:00");
+    }
+
+    @Test public void startAtAnArbitrarySecondKeepsTheOriginalDeadline(){
+        SystemClock.setCurrentTimeMillis(utc("11:12:17.125"));
+        timer.start();
+        alertAt("11:24:17.125",IntervalTimer.FIRE,"11:36:17.125");
+        alertAt("11:28:00",IntervalTimer.CHECK_IN,"11:36:17.125");
+        assertEquals(497_125,timer.remaining());
+        alertAt("11:36:17.125",IntervalTimer.FIRE,"11:48:17.125");
+        alertAt("11:48:17.125",IntervalTimer.FIRE,"12:00:17.125");
+        alertAt("11:58:00",IntervalTimer.CHECK_IN,"12:00:17.125");
+        alertAt("12:00:17.125",IntervalTimer.FIRE,"12:12:17.125");
+    }
+
+    @Test public void checkInCoversItsClockMinuteAndKeepsTheOriginalSeconds(){
+        SystemClock.setCurrentTimeMillis(utc("09:46:37.500"));
+        timer.start();
+        alertAt("09:58:00",IntervalTimer.CHECK_IN,"10:10:37.500");
+        SystemClock.sleep(37_500);
+        send(IntervalTimer.FIRE);
+        assertFalse(TimerReceiver.alerting());
+        alertAt("10:10:37.500",IntervalTimer.FIRE,"10:22:37.500");
+    }
+
+    @Test public void regularAlarmInTheNextMinuteStillFires(){
+        SystemClock.setCurrentTimeMillis(utc("08:47:00"));
+        timer.start();
+        alertAt("08:58:00",IntervalTimer.CHECK_IN,"08:59:00");
+        assertCountdown("01:00");
+        alertAt("08:59:00",IntervalTimer.FIRE,"09:11:00");
+    }
+
+    @Test public void lateCheckInSkipsOverdueAlertsWithoutMovingFutureOnes(){
         SystemClock.setCurrentTimeMillis(utc("08:47:00"));
         timer.start();
         SystemClock.sleep(12*60_000+15_321);
         // Both broadcasts are late. The regular broadcast arrives first.
         send(IntervalTimer.FIRE);
         assertTrue(TimerReceiver.alerting());
-        assertEquals(720_000,timer.remaining());
-        assertEquals(utc("09:11:15.321"),timer.deadline());
+        assertEquals(720_000-15_321,timer.remaining());
+        assertEquals(utc("09:11:00"),timer.deadline());
         assertEquals(utc("09:28:00"),timer.checkAt());
         TimerReceiver.silence();
         SystemClock.sleep(4_000);
         send(IntervalTimer.CHECK_IN);
         assertFalse(TimerReceiver.alerting());
-        assertEquals(utc("09:11:15.321"),timer.deadline());
+        assertEquals(utc("09:11:00"),timer.deadline());
     }
 
     @Test public void previewAndDisabledCheckInsLeaveTheRegularAlarmAlone(){
