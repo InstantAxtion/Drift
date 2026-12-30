@@ -22,7 +22,7 @@ final class IntervalTimer {
     static final String CHECK_IN="drift.CHECK_IN";
     static final String FIRE="drift.FIRE", STOP="drift.STOP", PAUSE="drift.PAUSE", RESUME="drift.CONTINUE";
     private static final String CHANNEL="interval_timer";
-    private static final int NOTIFICATION=1200;
+    static final int NOTIFICATION=1200;
     private final Context context;
     private final SharedPreferences prefs;
     private final AlarmManager alarms;
@@ -147,6 +147,7 @@ final class IntervalTimer {
         alarms.cancel(action(FIRE));
         cancelCheckIn();
         prefs.edit().remove("until").remove("remaining").apply();
+        CountdownService.release(true);
         notifications.cancel(NOTIFICATION);
     }
     boolean fire(){
@@ -176,13 +177,11 @@ final class IntervalTimer {
         return row;
     }
 
-    void post(){
-        if(!active()) return;
+    Notification notification(){
         NotificationChannel channel=new NotificationChannel(CHANNEL,"12-minute timer",NotificationManager.IMPORTANCE_LOW);
         channel.setSound(null,null);
         channel.enableVibration(false);
         notifications.createNotificationChannel(channel);
-        if(!notificationsAllowed()) return;
         Notification.Builder note=new Notification.Builder(context,CHANNEL)
                 .setSmallIcon(R.drawable.ic_timer).setColor(Ui.LILAC)
                 .setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_ALARM)
@@ -194,6 +193,30 @@ final class IntervalTimer {
                 .setCustomBigContentView(countdownView(true))
                 .addAction(new Notification.Action.Builder(null,running()?"Pause":"Resume",action(running()?PAUSE:RESUME)).build())
                 .addAction(new Notification.Action.Builder(null,"Stop",action(STOP)).build());
-        notifications.notify(NOTIFICATION,note.build());
+        if(Build.VERSION.SDK_INT>=31)note.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        return note.build();
+    }
+
+    void post(){
+        if(!active())return;
+        if(!notificationsAllowed()){
+            CountdownService.release(true);
+            return;
+        }
+        // Detach before updating the paused notice so service shutdown cannot remove it.
+        if(paused())CountdownService.release(false);
+        notifications.notify(NOTIFICATION,notification());
+        if(running())CountdownService.ensure(context);
+    }
+
+    void ensureNotice(){
+        if(!active()||!notificationsAllowed())return;
+        for(var notice:notifications.getActiveNotifications()){
+            if(notice.getId()==NOTIFICATION&&notice.getTag()==null){
+                if(running())CountdownService.ensure(context);
+                return;
+            }
+        }
+        post();
     }
 }

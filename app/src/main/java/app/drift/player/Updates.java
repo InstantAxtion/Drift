@@ -85,16 +85,28 @@ final class Updates {
         SharedPreferences data=prefs(app);
         UpdateFeed.verify(app,file(app),data.getString("sha",""),data.getString("ready",""));
         if(Thread.currentThread().isInterrupted())return;
-        FutureTask<Boolean> safe=new FutureTask<>(()->!PlaybackService.hasVideo()&&!TimerReceiver.alerting());
-        main.post(safe);
+        if(prepareInstall(app))InstallResult.submit(app,file(app));
+    }
+
+    // Run on the installer worker. Only the player thread can read the live
+    // position. An open video can keep playing until Android replaces Drift.
+    static boolean prepareInstall(Context app) throws IOException {
+        FutureTask<Void> capture=new FutureTask<>(PlaybackService::checkpoint,null);
+        main.post(()->{
+            if(TimerReceiver.alerting())main.postDelayed(capture,TimerReceiver.CHECK_MS);
+            else capture.run();
+        });
         try {
-            if(!safe.get(5,TimeUnit.SECONDS)){
-                status(app,"Update ready. Close the video or wait for the alert to finish.");
-                return;
-            }
-        } catch(InterruptedException e){Thread.currentThread().interrupt();return;}
+            capture.get(10,TimeUnit.SECONDS);
+        } catch(InterruptedException e){Thread.currentThread().interrupt();return false;}
         catch(ExecutionException|TimeoutException e){throw new IOException(e);}
-        InstallResult.submit(app,file(app));
+        finally {capture.cancel(false);}
+        // A synchronous commit waits for outstanding apply() writes to the
+        // same preferences. Flush both before PackageInstaller can kill us.
+        if(!app.getSharedPreferences("watch",Context.MODE_PRIVATE).edit().commit()
+                ||!app.getSharedPreferences("intervals",Context.MODE_PRIVATE).edit().commit())
+            throw new IOException("Unable to save playback and timer state");
+        return !Thread.currentThread().isInterrupted();
     }
 
     private interface Work {void execute() throws IOException,GeneralSecurityException;}

@@ -96,12 +96,14 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStart(){
         super.onStart();
+        timer.ensureNotice();
         timerDisplay.start();
         showVideo();
     }
     @Override protected void onStop(){
         heroBody.removeCallbacks(refreshVideo);
         timerDisplay.stop();
+        timer.ensureNotice();
         super.onStop();
     }
     private void hero(LinearLayout page) {

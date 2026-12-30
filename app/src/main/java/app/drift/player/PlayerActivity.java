@@ -297,6 +297,7 @@ public final class PlayerActivity extends Activity {
         super.onStart();
         started=true;
         PlaybackService.videoWindow(true);
+        timerControls.timer.ensureNotice();
         timerVisibility();
         video.onResume();
         if(controller!=null) attach();
@@ -309,6 +310,7 @@ public final class PlayerActivity extends Activity {
         PlaybackService.checkpoint();
         started=false;
         timerDisplay.stop();
+        timerControls.timer.ensureNotice();
         video.onPause();
         video.setPlayer(null);
         PlaybackService.videoWindow(false);

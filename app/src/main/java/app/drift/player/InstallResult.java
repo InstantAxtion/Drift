@@ -74,7 +74,11 @@ public final class InstallResult extends BroadcastReceiver {
     static boolean needsConfirmation(){return confirm!=null;}
     static boolean approve(){
         if(confirm==null)return false;
-        try {confirm.send();return true;}
+        try {
+            PlaybackService.checkpoint();
+            confirm.send();
+            return true;
+        }
         catch(PendingIntent.CanceledException e){confirm=null;return false;}
     }
     static void abandon(Context app){

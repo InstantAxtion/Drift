@@ -6,6 +6,8 @@ import android.net.Uri;
 import android.os.Looper;
 import androidx.media3.common.Player;
 import androidx.media3.session.MediaSessionService;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -19,6 +21,42 @@ import static org.robolectric.Shadows.shadowOf;
 @Config(sdk=33)
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public class PlaybackServiceTest {
+    @Test public void updateCanProceedWithOpenVideoWithoutDisturbingTimerOrPlayback() throws Exception {
+        var app=RuntimeEnvironment.getApplication();
+        shadowOf(app.getSystemService(android.app.AlarmManager.class)).setCanScheduleExactAlarms(true);
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS);
+        IntervalTimer timer=new IntervalTimer(app);
+        var service=Robolectric.buildService(PlaybackService.class).create();
+        try {
+            timer.start();
+            long due=timer.deadline(),checkIn=timer.checkAt();
+            Player player=service.get().onGetSession(null).getPlayer();
+            Source source=new Source(Uri.parse("content://example.test/video/4"),"Episode 4","video/mp4",0);
+            player.setMediaItem(source.item("episode-four"));
+            player.seekTo(126_537);
+            for(boolean playing:new boolean[]{true,false}){
+                player.setPlayWhenReady(playing);
+                assertTrue(PlaybackService.hasVideo());
+                FutureTask<Boolean> prepare=new FutureTask<>(()->Updates.prepareInstall(app));
+                new Thread(prepare).start();
+                long limit=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+                while(!prepare.isDone()&&System.nanoTime()<limit){
+                    shadowOf(Looper.getMainLooper()).idle();
+                    Thread.sleep(2);
+                }
+                assertTrue(prepare.get(1,TimeUnit.SECONDS));
+                assertEquals("episode-four",player.getCurrentMediaItem().mediaId);
+                assertEquals(playing,player.getPlayWhenReady());
+                assertEquals(126_537,new WatchHistory(app).restore(source).position);
+                assertEquals(due,timer.deadline());
+                assertEquals(checkIn,timer.checkAt());
+            }
+        } finally {
+            timer.stop();
+            service.destroy();
+        }
+    }
+
     @Test public void reopeningFromStremioKeepsTheIntervalRestartedByTheCheckIn() {
         var app=RuntimeEnvironment.getApplication();
         var manager=app.getSystemService(android.app.AlarmManager.class);
@@ -43,18 +81,25 @@ public class PlaybackServiceTest {
                 timer.start();
                 due=timer.deadline();
                 android.os.SystemClock.sleep(60_000);
+                var notices=app.getSystemService(android.app.NotificationManager.class);
+                notices.cancel(IntervalTimer.NOTIFICATION);
                 video.get().onBackPressed();
                 shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(0,player.getMediaItemCount());
+                video.pause().stop();
+                assertNotNull(shadowOf(notices).getNotification(IntervalTimer.NOTIFICATION));
             }
             assertTrue(timer.running());
             assertEquals(due,timer.deadline());
             android.os.SystemClock.sleep(3*60_000);
+            long delivery=android.os.SystemClock.elapsedRealtime();
             new TimerReceiver().handle(app,IntervalTimer.CHECK_IN,timer);
+            long restarted=timer.deadline();
+            // Media callbacks can advance the simulated clock during delivery.
+            assertTrue(restarted>=delivery+720_000);
+            assertTrue(restarted<=android.os.SystemClock.elapsedRealtime()+720_000);
             assertTrue(shadowOf(app.getSystemService(android.os.Vibrator.class)).isVibrating());
             TimerReceiver.silence();
-            long restarted=android.os.SystemClock.elapsedRealtime()+720_000;
-            assertEquals(restarted,timer.deadline());
             long following=timer.checkAt();
             android.os.SystemClock.sleep(2*60_000);
             Intent next=new Intent(Intent.ACTION_VIEW)

@@ -78,7 +78,7 @@ public final class UpdatesActivity extends Activity {
         title.addView(u.text("Check when you choose",18,WHITE,true),u.grow());
         card.addView(title,u.lp(MATCH,WRAP));
         u.gap(card,10);
-        card.addView(u.text("Drift checks only when you tap the button. If a newer version is available, Drift downloads and verifies it. Android may ask for approval.",15,MUTED,false));
+        card.addView(u.text("Tap to check for an update. Drift downloads and verifies it. You can leave a video open. Installing stops playback, so tap Resume when you reopen Drift.",15,MUTED,false));
         page.addView(card,u.lp(MATCH,WRAP));
         String status=prefs.getString("status","");
         if(!status.isEmpty()){

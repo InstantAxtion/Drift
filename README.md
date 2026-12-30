@@ -61,7 +61,11 @@ Drift requests maximum vibration amplitude. Sound uses Android’s media route t
 
 Drift checks Android’s public call mode and voice audio signals during an alert. This includes internet calls such as WhatsApp and WeChat when Android reports them. Their in-app mute buttons can stay private even when Android reports an open system microphone. In that case Drift uses 25%. An undetected call can still receive a normal alert. Drift never records microphone audio or adjusts the phone’s system volume. Actual sound and vibration depend on the phone, call app and Do Not Disturb settings.
 
-The large countdown is the main part of the notification. Expand it to see the alert mode and controls. The timer follows elapsed time through screen lock. Android can delay delivery under power restrictions. A late regular alert keeps the existing schedule, while a late check-in gives you a full 12 minutes from when it actually goes off. Check-ins stay on local clock time.
+The large countdown is the main part of the notification. Expand it to see the alert mode and controls. While the timer runs, a separate Android foreground service keeps the countdown visible when you close a video or swipe Drift away. Android ticks the clock. The service holds no wake lock and stops when you pause or stop the timer.
+
+Drift restores the countdown from its saved deadline after an update. If the notification disappears, reopening Drift also checks for it without restarting the timer. Allow notifications for Drift and the **12-minute timer** channel. Android can hide notifications when you force stop the app or restrict its background activity.
+
+The timer follows elapsed time through screen lock. Android can delay delivery under power restrictions. A late regular alert keeps the existing schedule, while a late check-in gives you a full 12 minutes from when it actually goes off. Check-ins stay on local clock time.
 
 ## Check for an update
 
@@ -73,7 +77,7 @@ If you haven't connected this phone to the private repository yet, follow these 
 2. Copy it into Drift on your phone and tap **Check for new update**. Keep it out of chat. Drift verifies access and saves the token encrypted with Android Keystore on this phone. Only GitHub’s API receives the token.
 3. If prompted, tap **Allow installs** and enable **Allow from this source** for Drift. Allow notifications if you want to see requests for installation approval after leaving this screen.
 
-When you request a check, Drift downloads any newer stable release and verifies its SHA-256 checksum, package name, version and signing certificate. Downloads can use mobile data. Close any active video before installing. Android may ask you to approve the installation. A previously downloaded update can also be installed from this screen without checking again.
+When you request a check, Drift downloads any newer stable release and verifies its SHA-256 checksum, package name, version and signing certificate. Downloads can use mobile data. Starting with Drift 2.7, you can leave your video open. Drift saves playback progress and timer state before starting installation. Android may ask for approval and stops playback when it replaces the app. Reopen Drift and tap **Resume** to continue a saved video. A previously downloaded update can also be installed from this screen without checking again.
 
 **Disconnect GitHub** clears local update access. To renew an expired token, disconnect and repeat setup. To revoke the token itself, delete it from your GitHub account.
 

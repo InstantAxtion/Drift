@@ -101,5 +101,9 @@ public final class TimerActivity extends Activity {
     }
     @Override protected void onStart(){super.onStart();timerDisplay.start();}
     @Override protected void onResume(){super.onResume();controls.refreshOptions();controls.timer.post();}
-    @Override protected void onStop(){timerDisplay.stop();super.onStop();}
+    @Override protected void onStop(){
+        timerDisplay.stop();
+        controls.timer.ensureNotice();
+        super.onStop();
+    }
 }
