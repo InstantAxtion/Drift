@@ -22,6 +22,16 @@ import static org.junit.Assert.*;
 public class AppIconTest {
     private final Application app=RuntimeEnvironment.getApplication();
 
+    @Test public void launcherAndExternalPlayerShowTheCorrectEdition() throws Exception {
+        String expected=BuildConfig.FLAVOR.equals("standard")?"Drift Player Timer":"Drift Player";
+        var pm=app.getPackageManager();
+        assertEquals(expected,app.getApplicationInfo().loadLabel(pm).toString());
+        for(Class<?> activity:List.of(MainActivity.class,PlayerActivity.class)){
+            var info=pm.getActivityInfo(new android.content.ComponentName(app,activity),0);
+            assertEquals(expected,info.loadLabel(pm).toString());
+        }
+    }
+
     @Test public void themeMatchesTheBlueWaveAndHasReadableText() {
         assertEquals(Ui.BG,app.getColor(R.color.navy));
         assertEquals(Ui.WAVE,app.getColor(R.color.wave));

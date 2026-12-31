@@ -116,7 +116,7 @@ final class Updates {
         FutureTask<Void> next=new FutureTask<Void>(()->{
             try {work.execute();}
             catch(UpdateFeed.AccessDenied|GeneralSecurityException e){
-                status(app,"Check your private GitHub token and its read access to Drift.");
+                status(app,"Check that your GitHub token has read access to InstantAxtion/Drift.");
                 if(connected(app))InstallResult.notifyUser(app,"Reconnect GitHub to resume updates",null);
             } catch(UpdateFeed.Invalid e){
                 discard(app);

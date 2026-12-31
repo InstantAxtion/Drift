@@ -65,9 +65,12 @@ public final class UpdatesActivity extends Activity {
         LinearLayout header=u.row();
         header.addView(u.tool("Back",BACK,v->finish()),u.lp(48,48));
         u.gap(header,6);
-        header.addView(u.text("Updates",25,WHITE,true),u.grow());
-        header.addView(u.text(getString(R.string.app_name)+" "+BuildConfig.VERSION_NAME,14,MUTED,false));
-        page.addView(header,u.lp(MATCH,58));
+        LinearLayout heading=u.column();
+        heading.addView(u.text("Updates",25,WHITE,true));
+        heading.addView(u.text(getString(R.string.app_name)+" "+BuildConfig.VERSION_NAME,14,MUTED,false));
+        header.addView(heading,u.grow());
+        header.setMinimumHeight(u.d(58));
+        page.addView(header,u.lp(MATCH,WRAP));
         u.gap(page,18);
         LinearLayout card=u.column();
         u.pad(card,18,18);

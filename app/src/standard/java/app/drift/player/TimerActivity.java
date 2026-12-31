@@ -74,7 +74,7 @@ public final class TimerActivity extends Activity {
         u.gap(page,14);
         controls.options(page);
         u.gap(page,10);
-        TextView detail=u.text("Drift pauses your video during alerts, then resumes it. Closing the video keeps the timer running.",14,MUTED,false);
+        TextView detail=u.text("Your video pauses during alerts and resumes afterward. Closing the video keeps the timer running.",14,MUTED,false);
         detail.setLineSpacing(0,1.2f);
         page.addView(detail);
         render();

@@ -1,4 +1,4 @@
-# Drift 2.12 streaming tests
+# Drift Player 2.12 streaming tests
 
 Both editions share the same Media3 1.7.1 playback service. These checks compare its new loading policy with the stock DefaultLoadControl used in 2.11.
 

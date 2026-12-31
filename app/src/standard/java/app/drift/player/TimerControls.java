@@ -36,7 +36,7 @@ final class TimerControls {
         }
         if(!timer.precise()) {
             u.show(new AlertDialog.Builder(host).setTitle("Allow precise timing")
-                .setMessage("Allow alarms and reminders for Drift, then return and tap Start again.")
+                .setMessage("Allow alarms and reminders for "+host.getString(R.string.app_name)+", then return and tap Start again.")
                 .setPositiveButton("Open settings",(d,w)->openSettings("android.settings.REQUEST_SCHEDULE_EXACT_ALARM"))
                 .setNegativeButton("Cancel",null));
             return;
@@ -51,7 +51,7 @@ final class TimerControls {
         } catch(SecurityException ex){u.toast("Allow alarms and reminders in Android settings.");return;}
         if(!timer.notificationsAllowed()) {
             u.show(new AlertDialog.Builder(host).setTitle("Timer is running")
-                .setMessage("Turn on Drift notifications to see the countdown and controls when you leave the app.")
+                .setMessage("Turn on notifications for "+host.getString(R.string.app_name)+" to see the countdown and controls when you leave the app.")
                 .setPositiveButton("Open settings",(d,w)->openSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS))
                 .setNegativeButton("Later",null));
         }
@@ -60,7 +60,7 @@ final class TimerControls {
         Intent settings=new Intent(action);
         if(Settings.ACTION_APP_NOTIFICATION_SETTINGS.equals(action)) settings.putExtra(Settings.EXTRA_APP_PACKAGE,host.getPackageName());
         else settings.setData(Uri.parse("package:"+host.getPackageName()));
-        try {host.startActivity(settings);}catch(ActivityNotFoundException e){u.toast("Open Drift’s app settings on your phone.");}
+        try {host.startActivity(settings);}catch(ActivityNotFoundException e){u.toast("Open Android settings for "+host.getString(R.string.app_name)+".");}
     }
     void stop(){
         timer.stop();

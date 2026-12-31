@@ -77,6 +77,9 @@ public class TimerScreenTest {
         shadowOf(app.getSystemService(AlarmManager.class)).setCanScheduleExactAlarms(true);
         try(var home=Robolectric.buildActivity(MainActivity.class).setup()){
             View root=home.get().getWindow().getDecorView();
+            assertNotNull(find(root,"Drift Player Timer"));
+            assertEquals("Drift Player Timer · Discord call alerts",app.getString(R.string.discord_listener));
+            assertEquals("Drift.apk",BuildConfig.APK_NAME);
             assertNull(find(root,"Check for updates"));
             assertNotNull(find(root,"Open Stremio"));
             assertNotNull(find(root,"Open file"));

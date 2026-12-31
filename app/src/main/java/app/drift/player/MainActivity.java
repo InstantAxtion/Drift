@@ -37,7 +37,11 @@ public final class MainActivity extends Activity {
         TextView name=u.text(getString(R.string.app_name),29,WHITE,true);
         name.setLetterSpacing(-.035f);
         name.setTypeface(Typeface.DEFAULT_BOLD);
-        top.addView(name,u.grow());
+        // Keep both edition names readable beside the settings button.
+        name.setMaxLines(1);
+        name.setAutoSizeTextTypeUniformWithConfiguration(14,29,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        name.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(name,new LinearLayout.LayoutParams(0,MATCH,1));
         View settings=u.tool("Settings",GEAR,v->startActivity(new Intent(this,SettingsActivity.class)));
         settings.setId(R.id.open_settings);
         top.addView(settings,u.lp(48,48));

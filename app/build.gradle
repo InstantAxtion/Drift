@@ -19,7 +19,7 @@ android {
     productFlavors {
         standard {
             dimension 'edition'
-            resValue 'string', 'app_name', 'Drift'
+            resValue 'string', 'app_name', 'Drift Player Timer'
             buildConfigField 'String', 'APK_NAME', '"Drift.apk"'
         }
         playerOnly {

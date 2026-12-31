@@ -44,7 +44,7 @@ final class DiscordSettings implements ScreenAddon {
     }
     private void discordInfo(){
         u.show(new AlertDialog.Builder(u.a).setTitle("Discord call alerts")
-                .setMessage("With Ring + vibrate, both timer alerts use 50% when muted, vibration only when unmuted and 25% if a detected call’s mute status is unclear.\n\nAndroid notification access is optional and can expose other apps’ notifications. Drift checks Discord’s ongoing call controls on this phone. It ignores message text and keeps call status only in memory.\n\nTo enable or revoke access, select Drift in Android settings.")
+                .setMessage("With Ring + vibrate, both timer alerts use 50% when muted, vibration only when unmuted and 25% if a detected call’s mute status is unclear.\n\nAndroid notification access is optional and can expose other apps’ notifications. This app checks Discord’s ongoing call controls on this phone. It ignores message text and keeps call status only in memory.\n\nTo enable or revoke access, select "+u.a.getString(R.string.discord_listener)+" in Android settings.")
                 .setNegativeButton("Cancel",null)
                 .setPositiveButton("Open settings",(d,w)->openDiscordAccess()));
     }
