@@ -99,7 +99,9 @@ An **Unmute** action means the mic is muted. **Mute** means it is open. Drift re
 
 ### Countdown notification
 
-The large countdown is the main part of the notification. Expand it to see the alert mode and controls. While the timer runs, a separate Android foreground service keeps the countdown visible when you close a video or swipe Drift away. Android ticks the clock. The service holds no wake lock and stops when you pause or stop the timer.
+The large countdown is the main part of the notification. Expand it to see the alert mode and controls. Drift turns off the app icon badge for the running and paused countdown. Other notification categories keep their own badge settings.
+
+While the timer runs, a separate Android foreground service keeps the countdown visible when you close a video or swipe Drift away. Android ticks the clock. The service holds no wake lock and stops when you pause or stop the timer.
 
 Drift restores the countdown from its saved deadline after an update. If the notification disappears, reopening Drift also checks for it without restarting the timer. Allow notifications for Drift and the **12-minute timer** channel. Android can hide notifications when you force stop the app or restrict its background activity.
 

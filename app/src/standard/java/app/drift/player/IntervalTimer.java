@@ -21,7 +21,8 @@ final class IntervalTimer {
     static final long PERIOD=12*60*1000L;
     static final String CHECK_IN="drift.CHECK_IN";
     static final String FIRE="drift.FIRE", STOP="drift.STOP", PAUSE="drift.PAUSE", RESUME="drift.CONTINUE";
-    private static final String CHANNEL="interval_timer";
+    // Android keeps the original badge setting when a channel ID is reused.
+    private static final String LEGACY_CHANNEL="interval_timer", CHANNEL="timer_countdown";
     static final int NOTIFICATION=1200;
     private final Context context;
     private final SharedPreferences prefs;
@@ -121,6 +122,8 @@ final class IntervalTimer {
     boolean notificationsAllowed(){
         if(!notifications.areNotificationsEnabled())return false;
         NotificationChannel channel=notifications.getNotificationChannel(CHANNEL);
+        // Keep a user-blocked timer blocked across the upgrade.
+        if(channel==null)channel=notifications.getNotificationChannel(LEGACY_CHANNEL);
         return channel==null||channel.getImportance()!=NotificationManager.IMPORTANCE_NONE;
     }
     private PendingIntent action(String action){
@@ -179,13 +182,29 @@ final class IntervalTimer {
         return row;
     }
 
-    Notification notification(){
-        NotificationChannel channel=new NotificationChannel(CHANNEL,"12-minute timer",NotificationManager.IMPORTANCE_LOW);
+    private void ensureCountdownChannel(){
+        if(notifications.getNotificationChannel(CHANNEL)!=null)return;
+        NotificationChannel old=notifications.getNotificationChannel(LEGACY_CHANNEL);
+        int importance=old==null?NotificationManager.IMPORTANCE_LOW:old.getImportance();
+        NotificationChannel channel=new NotificationChannel(CHANNEL,"12-minute timer",importance);
+        channel.setShowBadge(false);
         channel.setSound(null,null);
         channel.enableVibration(false);
         notifications.createNotificationChannel(channel);
+        if(old!=null){
+            try { notifications.deleteNotificationChannel(LEGACY_CHANNEL); }
+            catch(SecurityException inUse){
+                // Android can retain a foreground notification during replacement.
+                // Posting the same notification ID below moves it to the new channel.
+            }
+        }
+    }
+
+    Notification notification(){
+        ensureCountdownChannel();
         Notification.Builder note=new Notification.Builder(context,CHANNEL)
                 .setSmallIcon(R.drawable.ic_timer).setColor(Ui.ACCENT)
+                .setBadgeIconType(Notification.BADGE_ICON_NONE)
                 .setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_ALARM)
                 .setContentIntent(openTimer()).setShowWhen(false)
                 .setContentTitle(running()?"Next timer alert":"Paused  ·  "+clock(remaining()))
@@ -214,7 +233,8 @@ final class IntervalTimer {
     void ensureNotice(){
         if(!active()||!notificationsAllowed())return;
         for(var notice:notifications.getActiveNotifications()){
-            if(notice.getId()==NOTIFICATION&&notice.getTag()==null){
+            if(notice.getId()==NOTIFICATION&&notice.getTag()==null
+                    &&CHANNEL.equals(notice.getNotification().getChannelId())){
                 if(running())CountdownService.ensure(context);
                 return;
             }

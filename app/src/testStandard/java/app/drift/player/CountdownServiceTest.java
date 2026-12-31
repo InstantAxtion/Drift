@@ -27,9 +27,17 @@ public class CountdownServiceTest {
     @After public void cleanup(){timer.stop();}
 
     private Notification countdown(){return shadowOf(notices).getNotification(IntervalTimer.NOTIFICATION);}
-    private void assertClock(long due,String value){
+    private void assertNoTimerBadge(){
         Notification notice=countdown();
         assertNotNull(notice);
+        NotificationChannel channel=notices.getNotificationChannel(notice.getChannelId());
+        assertNotNull(channel);
+        assertFalse(channel.canShowBadge());
+        assertEquals(Notification.BADGE_ICON_NONE,notice.getBadgeIconType());
+    }
+    private void assertClock(long due,String value){
+        Notification notice=countdown();
+        assertNoTimerBadge();
         assertEquals(due,timer.deadline());
         assertEquals(2,notice.actions.length);
         assertTrue((notice.flags&Notification.FLAG_ONGOING_EVENT)!=0);
@@ -38,6 +46,42 @@ public class CountdownServiceTest {
             assertEquals(due+999,clock.getBase());
             assertEquals(value,clock.getText().toString());
         }
+    }
+
+    @Test public void existingCountdownMovesOffTheBadgedChannelWithoutRestarting(){
+        NotificationChannel old=new NotificationChannel("interval_timer","12-minute timer",NotificationManager.IMPORTANCE_LOW);
+        old.setShowBadge(true);
+        notices.createNotificationChannel(old);
+        notices.notify(IntervalTimer.NOTIFICATION,new Notification.Builder(app,old.getId())
+                .setOngoing(true).setSmallIcon(R.drawable.ic_timer).build());
+        long due=SystemClock.elapsedRealtime()+245_000;
+        app.getSharedPreferences("intervals",0).edit().putLong("until",due).apply();
+        timer.ensureNotice();
+        assertClock(due,"04:05");
+        assertNotEquals(old.getId(),countdown().getChannelId());
+        assertEquals(1,notices.getActiveNotifications().length);
+        assertNull(notices.getNotificationChannel(old.getId()));
+        assertNull(notices.getNotificationChannel(countdown().getChannelId()).getSound());
+        timer.ring(true);
+        assertClock(due,"04:05");
+        timer.pause();
+        assertNoTimerBadge();
+        new TimerReceiver().onReceive(app,new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        assertNoTimerBadge();
+        assertEquals("Resume",countdown().actions[0].title);
+    }
+
+    @Test public void upgradeRespectsDisabledTimerChannel(){
+        notices.createNotificationChannel(new NotificationChannel("interval_timer","12-minute timer",
+                NotificationManager.IMPORTANCE_NONE));
+        timer.start();
+        timer.restoreAfterUpdate();
+        assertTrue(timer.running());
+        assertFalse(timer.notificationsAllowed());
+        assertNull(countdown());
+        assertNull(shadowOf(app).getNextStartedService());
+        assertEquals(1,notices.getNotificationChannels().size());
+        assertEquals(2,shadowOf(alarms).getScheduledAlarms().size());
     }
 
     @Test public void dismissingTaskAndRestartingServiceRestoreTheOriginalCountdown(){
@@ -78,7 +122,7 @@ public class CountdownServiceTest {
         assertTrue(shadowOf(service.get()).isForegroundStopped());
         assertTrue(shadowOf(service.get()).isStoppedBySelf());
         service.destroy();
-        assertNotNull(countdown());
+        assertNoTimerBadge();
         assertEquals("Resume",countdown().actions[0].title);
         SystemClock.sleep(50_000);
         timer.start();
