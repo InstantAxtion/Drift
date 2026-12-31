@@ -11,8 +11,7 @@ final class PlaybackResult {
 
     static boolean requested(Intent intent,String caller) {
         return Intent.ACTION_VIEW.equals(intent.getAction()) &&
-                (intent.getBooleanExtra("return_result",false)
-                        ||"com.stremio.one".equals(caller)||"com.stremio.stremio".equals(caller));
+                (intent.getBooleanExtra("return_result",false)||NextEpisode.stremio(caller));
     }
 
     // Stremio Android 2.3.2 divides duration by position. Any positive partial

@@ -19,6 +19,9 @@ import androidx.media3.session.SessionToken;
 import androidx.media3.ui.*;
 import com.google.common.util.concurrent.ListenableFuture;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import static app.drift.player.Ui.*;
 
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
@@ -38,13 +41,20 @@ public final class PlayerActivity extends Activity {
     private boolean started,canPip,closed,opening;
     private String resultKey;
     private String itemId;
+    private static final ExecutorService episodeWorker=Executors.newSingleThreadExecutor();
+    private Future<?> lookup;
+    private NextEpisode next;
+    private TextView nextButton;
+    private boolean resumed;
 
     private final Player.Listener listener=new Player.Listener() {
         @Override public void onEvents(Player player,Player.Events events) {
             sync();
-            if(events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)) checkCompletion();
+            if(events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED,Player.EVENT_TIMELINE_CHANGED))findNext();
+            if(events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED))checkCompletion();
         }
         @Override public void onPlayerError(PlaybackException e) {
+            clearNext();
             String message=switch(e.errorCode) {
                 case PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ->
                         source!=null&&Source.web(source.uri)
@@ -112,12 +122,13 @@ public final class PlayerActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if(RESUME.equals(intent.getAction())) return;
+        clearNext();
         setIntent(intent);
         itemId=null;
         if(readIntent(intent,null)&&started&&controller!=null) attach();
     }
     private void attach() {
-        video.setPlayer(controller);
+        if(started)video.setPlayer(controller);
         MediaItem current=controller.getCurrentMediaItem();
         if(opening&&source!=null&&(current==null||!current.mediaId.equals(itemId))) {
             error.setVisibility(View.GONE);
@@ -143,6 +154,7 @@ public final class PlayerActivity extends Activity {
             finish();return;
         } else if(source==null||!current.mediaId.equals(itemId)) {
             if(resultKey!=null&&itemId!=null){finish();return;}
+            clearNext();
             itemId=current.mediaId;
             source=Source.from(current);
         }
@@ -151,6 +163,7 @@ public final class PlayerActivity extends Activity {
         download.setVisibility(source!=null&&Source.web(source.uri)?View.VISIBLE:View.GONE);
         if(controller.getPlayerError()!=null) listener.onPlayerError(controller.getPlayerError());
         sync();
+        findNext();
         checkCompletion();
     }
 
@@ -187,6 +200,16 @@ public final class PlayerActivity extends Activity {
         toolbar.addView(download,u.lp(48,48));
         if(canPip) toolbar.addView(u.tool("Picture-in-picture",PIP,v->floatVideo(true)),u.lp(48,48));
         frame.addView(toolbar,new FrameLayout.LayoutParams(MATCH,WRAP,Gravity.TOP));
+        nextButton=u.text("",14,INK,true);
+        nextButton.setGravity(Gravity.CENTER);
+        nextButton.setMinimumHeight(u.d(48));
+        nextButton.setVisibility(View.GONE);
+        u.pad(nextButton,16,8);
+        u.action(nextButton,ACCENT,24,v->advance());
+        FrameLayout.LayoutParams nextLayout=new FrameLayout.LayoutParams(WRAP,WRAP,Gravity.END|Gravity.TOP);
+        nextLayout.topMargin=u.d(64);
+        nextLayout.setMarginEnd(u.d(14));
+        frame.addView(nextButton,nextLayout);
         video.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) state->{
             toolbar.setVisibility(isInPictureInPictureMode()?View.GONE:state);
             updateControlVisibility();
@@ -285,8 +308,10 @@ public final class PlayerActivity extends Activity {
         updateControlVisibility();
     }
     private void updateControlVisibility(){
-        addon.controlsVisible(started&&!isInPictureInPictureMode()&&toolbar.getVisibility()==View.VISIBLE
-                &&error.getVisibility()!=View.VISIBLE);
+        boolean visible=started&&!isInPictureInPictureMode()&&toolbar.getVisibility()==View.VISIBLE
+                &&error.getVisibility()!=View.VISIBLE;
+        addon.controlsVisible(visible);
+        nextButton.setVisibility(visible&&next!=null?View.VISIBLE:View.GONE);
     }
     @Override protected void onStart() {
         super.onStart();
@@ -299,7 +324,14 @@ public final class PlayerActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
+        resumed=true;
+        if(!Settings.enabled(this,Settings.NEXT))clearNext();
+        else findNext();
         hideSystemBars();sync();
+    }
+    @Override protected void onPause(){
+        resumed=false;
+        super.onPause();
     }
     @Override protected void onStop() {
         PlaybackService.checkpoint();
@@ -329,17 +361,77 @@ public final class PlayerActivity extends Activity {
     private boolean returningEpisode() {
         return resultKey!=null&&source!=null&&resultKey.equals(WatchHistory.key(source));
     }
+    private void clearNext(){
+        if(lookup!=null)lookup.cancel(true);
+        lookup=null;
+        next=null;
+        nextButton.setVisibility(View.GONE);
+    }
+    private void findNext(){
+        if(controller==null||lookup!=null||source==null||opening||closed||!started||!owns(controller)
+                ||controller.getPlaybackState()!=Player.STATE_READY||controller.isCurrentMediaItemLive()
+                ||controller.isCurrentMediaItemDynamic()||!Settings.enabled(this,Settings.NEXT))return;
+        String caller=getCallingPackage();
+        boolean local=NextEpisode.download(source.uri)&&resultKey==null;
+        if(!local&&(!NextEpisode.stremio(caller)||!returningEpisode()||!Source.web(source.uri)))return;
+        Source current=source;
+        Episode episode=Episode.identify(current,PlaybackService.filename(current));
+        if(episode==null)return;
+        String expected=itemId;
+        android.content.Context app=getApplicationContext();
+        lookup=episodeWorker.submit(()->{
+            NextEpisode found=NextEpisode.find(app,current,episode,caller,Cinemeta::fetch);
+            if(found!=null&&!Thread.currentThread().isInterrupted())
+                runOnUiThread(()->nextReady(expected,found));
+        });
+    }
+    void nextReady(String expected,NextEpisode found){
+        if(isDestroyed()||closed||!expected.equals(itemId)||!owns(controller)
+                ||!Settings.enabled(this,Settings.NEXT))return;
+        next=found;
+        nextButton.setText(getString(R.string.next_episode,found.episode().season(),found.episode().number()));
+        updateControlVisibility();
+    }
+    private boolean advance(){
+        if(next==null||closed||opening||!owns(controller)||!Settings.enabled(this,Settings.NEXT)
+                ||controller.getPlayerError()!=null||controller.isCurrentMediaItemLive()
+                ||controller.isCurrentMediaItemDynamic())return false;
+        Player session=PlaybackService.currentPlayer();
+        if(session!=null&&!owns(session))return false;
+        Intent open=next.intent();
+        if(next.local()){
+            if(resultKey!=null||!NextEpisode.download(source.uri)
+                    ||!started&&!Settings.enabled(this,Settings.BACKGROUND))return false;
+            clearNext();
+            setIntent(open);
+            itemId=null;
+            if(readIntent(open,null))attach();
+            return true;
+        }
+        // Never bring another app to the front while locked, in PiP, or in the background.
+        if(!resumed||isInPictureInPictureMode()||!returningEpisode()||!NextEpisode.stremio(getCallingPackage())
+                ||getSystemService(KeyguardManager.class).isKeyguardLocked()
+                ||!getSystemService(PowerManager.class).isInteractive())return false;
+        // Finish the original request first so the new episode cannot replace its watched result.
+        close();
+        try {startActivity(open);}
+        catch(android.content.ActivityNotFoundException|SecurityException unavailable){
+            u.toast("Open the next episode in Stremio.");
+        }
+        return true;
+    }
     private void checkCompletion() {
         // Keep listening while stopped (screen off) and in PiP. Android delivers an
         // activity result only on finish, so do not wait for a final Back press.
-        if(resultKey==null||opening||closed||isFinishing()||isDestroyed()||!owns(controller)
+        if(opening||closed||isFinishing()||isDestroyed()||!owns(controller)
                 ||controller.getPlaybackState()!=Player.STATE_ENDED||controller.getPlayerError()!=null
-                ||controller.isCurrentMediaItemLive()||controller.isCurrentMediaItemDynamic()||!returningEpisode())return;
-        close();
+                ||controller.isCurrentMediaItemLive()||controller.isCurrentMediaItemDynamic())return;
+        if(!advance()&&returningEpisode())close();
     }
     private void close() {
         if(closed)return;
         closed=true;
+        clearNext();
         PlaybackService.checkpoint();
         Player session=PlaybackService.currentPlayer();
         if(owns(controller)&&(session==null||owns(session))) {
@@ -362,6 +454,7 @@ public final class PlayerActivity extends Activity {
         finish();
     }
     @Override protected void onDestroy() {
+        clearNext();
         if(controller!=null)controller.removeListener(listener);
         if(future!=null) MediaController.releaseFuture(future);
         super.onDestroy();

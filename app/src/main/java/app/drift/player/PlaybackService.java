@@ -23,6 +23,7 @@ public final class PlaybackService extends MediaSessionService {
     private PlaybackPower power;
     private MediaSession session;
     private ExoPlayer player;
+    private final EpisodeFileHint filenames=new EpisodeFileHint();
     private WatchHistory history;
     private final Handler main=new Handler(Looper.getMainLooper());
     private MediaItem tracked;
@@ -47,6 +48,8 @@ public final class PlaybackService extends MediaSessionService {
         super.onCreate();
         history=new WatchHistory(this);
         player=new ExoPlayer.Builder(this,new DefaultRenderersFactory(this).setEnableDecoderFallback(true))
+                .setMediaSourceFactory(new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
+                        new androidx.media3.datasource.DefaultDataSource.Factory(this).setTransferListener(filenames)))
                 .setLoadControl(StreamBuffer.create(this))
                 .setSeekParameters(SeekParameters.EXACT)
                 .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -76,6 +79,9 @@ public final class PlaybackService extends MediaSessionService {
         active=this;
     }
     static boolean hasVideo(){return active!=null&&active.player.getCurrentMediaItem()!=null;}
+    static String filename(Source source){
+        return active==null?null:active.filenames.forUri(source.uri);
+    }
     static void videoWindow(boolean shown){
         visiblePlayers=Math.max(0,visiblePlayers+(shown?1:-1));
         if(active!=null)active.power.setVisible(visiblePlayers>0);

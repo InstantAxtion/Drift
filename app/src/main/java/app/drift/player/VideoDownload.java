@@ -44,7 +44,9 @@ final class VideoDownload {
             ui.info("Streaming only","You can save direct video files. Protected video, live streams and segmented playlists need a connection.");return;
         }
         String last=source.uri.getLastPathSegment();
-        String name=VideoFiles.filename(source.title,last==null?"":last,container);
+        String hint=PlaybackService.filename(source);
+        String name=VideoFiles.filename(hint!=null&&Episode.parse(source.title)==null?hint:source.title,
+                last==null?"":last,container);
         String ext=name.substring(name.lastIndexOf('.'));
         LinearLayout form=ui.column();
         ui.pad(form,20,8);

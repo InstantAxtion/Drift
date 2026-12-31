@@ -2,6 +2,8 @@ package app.drift.player;
 
 /** Shared releases. Each edition includes its own history, newest first. */
 record ReleaseNote(String version,String title,String description) {
+    static final ReleaseNote V2_19=new ReleaseNote("2.19","Next episode",
+            "Open the next episode in Stremio or play the next matching download. Turn it off in Playback. We removed the clear history button and kept Resume.");
     static final ReleaseNote V2_18=new ReleaseNote("2.18","Offline release notes",
             "Read what changed in this edition from Settings, even without an internet connection.");
     static final ReleaseNote V2_15=new ReleaseNote("2.15","A new blue theme",

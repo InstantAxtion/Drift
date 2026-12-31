@@ -4,7 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 final class Settings {
-    static final String BACKGROUND="background", PIP="pip", MIX="mix";
+    static final String BACKGROUND="background", PIP="pip", MIX="mix", NEXT="nextEpisode";
     static SharedPreferences preferences(Context context) {
         return context.getSharedPreferences("playback", Context.MODE_PRIVATE);
     }

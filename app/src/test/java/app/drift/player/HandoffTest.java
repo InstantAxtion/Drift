@@ -71,14 +71,16 @@ public class HandoffTest {
         try(var settings=Robolectric.buildActivity(SettingsActivity.class).setup()){
             SettingsActivity screen=settings.get();
             View root=screen.getWindow().getDecorView();
-            assertEquals(3,findSwitches(root).size());
+            assertEquals(4,findSwitches(root).size());
             assertTrue(Settings.enabled(screen,Settings.BACKGROUND));
             assertTrue(Settings.enabled(screen,Settings.PIP));
             assertTrue(Settings.enabled(screen,Settings.MIX));
+            assertTrue(Settings.enabled(screen,Settings.NEXT));
             for(View v:findSwitches(root)) {
                 if("Play during calls".contentEquals(v.getContentDescription())) v.performClick();
             }
             assertFalse(Settings.enabled(screen,Settings.MIX));
+            assertTrue(Settings.enabled(screen,Settings.NEXT));
         }
     }
     private java.util.List<View> findSwitches(View v) {

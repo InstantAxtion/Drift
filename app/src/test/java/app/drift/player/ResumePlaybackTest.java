@@ -138,6 +138,62 @@ public class ResumePlaybackTest {
     }
     @Test public void stremioAutomaticallyReceivesCompletionInForeground(){completesEpisode(false);}
     @Test public void stremioAutomaticallyReceivesCompletionWithScreenOff(){completesEpisode(true);}
+    private void nextEpisode(String mode){
+        TestPlayback playback=withEndSignal();
+        Intent open=episode("four",0).putExtra("return_result",true);
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,open).setup()){
+            idle();
+            PlayerActivity activity=screen.get();
+            shadowOf(activity).setCallingPackage("com.stremio.one");
+            Intent link=new Intent(Intent.ACTION_VIEW,Uri.parse("stremio:///detail/series/tt1234567/tt1234567%3A1%3A5"))
+                    .setPackage("com.stremio.one");
+            var target=new NextEpisode(new Episode("north shore","tt1234567",0,1,5),link,false);
+            activity.nextReady(mode.equals("stale")?"stale":player.getCurrentMediaItem().mediaId,target);
+            switch(mode){
+                case "disabled" -> Settings.preferences(app).edit().putBoolean(Settings.NEXT,false).apply();
+                case "hidden" -> screen.pause().stop();
+                case "locked" -> shadowOf(app.getSystemService(android.app.KeyguardManager.class)).setKeyguardLocked(true);
+                case "pip" -> activity.enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder().build());
+            }
+            if(mode.equals("manual"))activity.onBackPressed();
+            else playback.endEpisode();
+            idle();
+            assertTrue(activity.isFinishing());
+            var result=shadowOf(activity);
+            assertEquals(mode.equals("manual")?"user":"playback_completion",result.getResultIntent().getStringExtra("end_by"));
+            Intent started=result.getNextStartedActivity();
+            if(mode.equals("normal")){
+                assertNotNull(started);
+                assertEquals(link.getData(),started.getData());
+                assertEquals("com.stremio.one",started.getPackage());
+                assertNull(result.getNextStartedActivity());
+            } else assertNull(started);
+        }
+    }
+    @Test public void nextEpisodeAtEndPreservesResult(){nextEpisode("normal");}
+    @Test public void closingDoesNotOpenAnotherEpisode(){nextEpisode("manual");}
+    @Test public void staleLookupIgnored(){nextEpisode("stale");}
+    @Test public void disabledDoesNotAdvance(){nextEpisode("disabled");}
+    @Test public void noLaunchWhenBackgrounded(){nextEpisode("hidden");}
+    @Test public void noLaunchWhenLocked(){nextEpisode("locked");}
+    @Test public void noLaunchInPip(){nextEpisode("pip");}
+    @Test public void offlineEndStartsTheNextFileWithoutLeavingThePlayer(){
+        TestPlayback playback=withEndSignal();
+        Intent open=Source.open(app,Uri.parse("content://downloads/all_downloads/41"),"North Shore S01E04");
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,open).setup()){
+            idle();
+            Uri next=Uri.parse("content://downloads/all_downloads/42");
+            Intent play=Source.open(app,next,"North Shore S01E05");
+            screen.get().nextReady(player.getCurrentMediaItem().mediaId,
+                    new NextEpisode(Episode.parse("North Shore S01E05"),play,true));
+            playback.endEpisode();
+            idle();
+            assertFalse(screen.get().isFinishing());
+            assertNull(shadowOf(screen.get()).getNextStartedActivity());
+            assertEquals(next,player.getCurrentMediaItem().requestMetadata.mediaUri);
+            assertTrue(player.getPlayWhenReady());
+        }
+    }
     @Test public void standalonePlaybackKeepsReplayControlsAfterEnding(){
         TestPlayback playback=withEndSignal();
         try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0)).setup()){

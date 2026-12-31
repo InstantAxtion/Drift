@@ -18,7 +18,7 @@ You can install both. Each has its own history, preferences and update connectio
 
 To seek, drag sideways on the timeline. A tap or a swipe up toward the Android navigation controls leaves your position alone. The ten-second skip buttons still work.
 
-Open the **Settings** gear for playback, help and app updates. The three playback switches start enabled. **Play during calls** allows audio to mix with other apps and keeps Drift Player from pausing itself on audio focus loss. The phone, a Bluetooth headset, or the call app can still mute or interrupt media. Headphone disconnection pauses playback to avoid unexpected speaker audio.
+Open the **Settings** gear for playback, help and app updates. The playback switches start enabled. **Play during calls** allows audio to mix with other apps and keeps Drift Player from pausing itself on audio focus loss. The phone, a Bluetooth headset, or the call app can still mute or interrupt media. Headphone disconnection pauses playback to avoid unexpected speaker audio.
 
 ## Smoother streaming
 
@@ -32,17 +32,27 @@ Drift Player starts work after Stremio hands over the stream. If a connection st
 
 Start the episode **from Stremio** and choose either edition as the external player. When a video finishes, Drift Player closes the player and sends Stremio a completion result. This also works if the player is in picture-in-picture or the screen is off and playback is still running. Stremio may process the result when you return to it.
 
-To skip the credits, use the player's **Back** arrow or Android Back after reaching 90% of a video with a known duration. Drift Player reports completion on exit. Reaching 90% by itself never interrupts the video. Stremio controls the watched checkmark and any automatic next episode.
+To skip the credits, use the player's **Back** arrow or Android Back after reaching 90% of a video with a known duration. Drift Player reports completion on exit. Reaching 90% by itself never interrupts the video. Stremio controls the watched checkmark and stream selection.
 
 An earlier exit saves your place in Drift Player. The player ordinarily sends the position and duration to the caller as well. Stremio for Android 2.3.2 can mistake a partial result for a watched episode. When the player identifies that version it keeps partial progress locally instead. Start the same episode from Stremio again to resume and report completion.
 
 The result belongs to the original Android playback request. Opening a downloaded file, pasting a link or starting a separate session from Drift Player cannot update Stremio on its own. Force-closing either app can break the connection. Drift Player needs no Stremio login or library access.
 
+## Next episode
+
+**Settings → Playback → Next episode** is on by default in both editions. When a recognized episode from Stremio finishes with the player on screen, Drift Player returns the watched result and opens the next episode’s stream list in Stremio. Stremio sends the external player one video at a time, so you may still need to pick a stream. Tap the video and choose **Next episode** to skip credits when a match is available. Back and Close always exit.
+
+Drift Player looks for season and episode numbers in names like `North Shore S01E04.mkv` or `North Shore 1x04`, including the filename a streaming server returns. It can also recognize a Stremio episode ID. It looks up the show name or IMDb ID using Stremio’s public Cinemeta catalog. It sends no stream links, credentials or playback positions to Cinemeta. Turning off Next episode disables these lookups. Movies, ambiguous titles, missing or unaired episodes and unavailable metadata leave the usual exit behavior in place.
+
+When the screen is locked, the app is in the background or the video is in picture-in-picture, playback completion still returns to Stremio without opening another app over what you’re doing.
+
+For offline playback, open an episode from **Downloads**. If the same edition has downloaded the following episode of that season, Drift Player plays it directly. Keep series, season and episode numbers in the filenames. No catalog lookup is needed for downloads.
+
 ## Continue watching
 
 After playing an episode, return to the player’s home screen and tap **Resume**. The card shows the most recent unfinished video and its position. It reconnects to a running player, or reopens the saved link when playback has closed. **Open Stremio** is still available for choosing a different video.
 
-Drift Player saves your position every two seconds during playback and when you seek, pause, close a video or leave the player. It keeps the last 50 unfinished positions and the most recent replay link in private storage on this phone. Use **Settings → Clear watch history** to remove them. Playback already in progress can save another position. The timer runs independently.
+Drift Player saves your position every two seconds during playback and when you seek, pause, close a video or leave the player. It keeps the last 50 unfinished positions and the most recent replay link in private storage on this phone. These local bookmarks help Resume work even when Stremio supplies an older position. They are separate from the watched list in your Stremio account. Removing the old Clear watch history button leaves both sets of data intact. The timer runs independently.
 
 When Stremio sends an older timestamp for an episode the player recognizes, the player uses the locally saved position. The first handoff after upgrading can only use the position supplied by Stremio. Versions 2.3 and earlier did not keep local watch history.
 

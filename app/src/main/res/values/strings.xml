@@ -1,4 +1,5 @@
 <resources>
     <string name="whats_changed">What’s changed</string>
+    <string name="next_episode">Next episode · S%1$d E%2$d</string>
     <string name="watch_progress">%1$s\u0020\u0020/\u0020\u0020%2$s</string>
 </resources>

@@ -38,6 +38,9 @@ public final class SettingsActivity extends Activity {
         option(options,PIP,"Picture-in-picture",pip?"Float video when you go Home":"Unavailable on this device",Settings.PIP,pip);
         line(options);
         option(options,CALL,"Play during calls","Android may mute the audio",Settings.MIX,true);
+        line(options);
+        option(options,"M5 5L16 12L5 19ZM19 5V19","Next episode",
+                "Open in Stremio or play the next download",Settings.NEXT,true);
         page.addView(options,u.lp(MATCH,WRAP));
         u.gap(page,15);
         addon=Edition.settings(u,page);
@@ -45,19 +48,6 @@ public final class SettingsActivity extends Activity {
                 "v"+BuildConfig.VERSION_NAME,UpdatesActivity.class);
         link(page,"M6 3H14L20 9V19Q20 21 18 21H6Q4 21 4 19V5Q4 3 6 3ZM14 3V9H20M8 12H16M8 16H14",
                 getString(R.string.whats_changed),null,ChangesActivity.class);
-        LinearLayout clear=u.row();
-        u.pad(clear,14,12);
-        clear.addView(u.icon("M4 6H20M9 6V3H15V6M6 6L7 21H17L18 6M10 10V17M14 10V17",ACCENT,20),u.lp(25,25));
-        u.gap(clear,10);
-        clear.addView(u.text("Clear watch history",15,ACCENT,true),u.grow());
-        u.action(clear,Color.TRANSPARENT,16,v->u.show(new android.app.AlertDialog.Builder(this)
-                .setTitle("Clear watch history?")
-                .setMessage("Remove saved positions and the last video link from this phone. Active playback will keep saving progress.")
-                .setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,w)->{
-                    new WatchHistory(this).clear();
-                    u.toast("Watch history cleared.");
-                })));
-        page.addView(clear,u.lp(MATCH,WRAP));
     }
     @Override protected void onResume(){
         super.onResume();
@@ -108,6 +98,6 @@ public final class SettingsActivity extends Activity {
         parent.addView(row,u.lp(MATCH,WRAP));
     }
     private void help() {
-        u.info("Playing with "+getString(R.string.app_name),"In Stremio, select an external player in the playback settings, or use the external player icon while watching. Choose "+getString(R.string.app_name)+" when Android asks.\n\n"+Edition.HELP+"Go Home for a floating player. Lock your phone to keep listening. Drag sideways on the timeline to seek. Back closes the video.\n\nPlay during calls lets audio mix with other apps. Your device or call app can still mute media.\n\nTo watch offline, tap the download arrow during playback. Direct video files can be saved. Live streams and playlists need a connection.");
+        u.info("Playing with "+getString(R.string.app_name),"In Stremio, select an external player in the playback settings, or use the external player icon while watching. Choose "+getString(R.string.app_name)+" when Android asks.\n\n"+Edition.HELP+"Go Home for a floating player. Lock your phone to keep listening. Drag sideways on the timeline to seek. Back closes the video.\n\nPlay during calls lets audio mix with other apps. Your device or call app can still mute media.\n\nNext episode opens the next available episode in Stremio when a show ends on screen. Tap Next episode in the video controls to skip credits. Stremio may still ask you to pick a stream. Drift Player uses the show name or IMDb ID to check Stremio’s Cinemeta catalog. Turn off Next episode to stop these lookups.\n\nTo watch offline, tap the download arrow during playback. Direct video files can be saved. Live streams and playlists need a connection.");
     }
 }
