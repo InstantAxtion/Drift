@@ -36,10 +36,14 @@ public final class PlayerActivity extends Activity {
     private ListenableFuture<MediaController> future;
     private MediaController controller;
     private boolean started,canPip,closed,opening;
+    private String resultKey;
     private String itemId;
 
     private final Player.Listener listener=new Player.Listener() {
-        @Override public void onEvents(Player player,Player.Events events) { sync(); }
+        @Override public void onEvents(Player player,Player.Events events) {
+            sync();
+            if(events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)) checkCompletion();
+        }
         @Override public void onPlayerError(PlaybackException e) {
             String message=switch(e.errorCode) {
                 case PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ->
@@ -93,9 +97,14 @@ public final class PlayerActivity extends Activity {
         }
         title.setText(source.title);
         if(state!=null) {
+            resultKey=state.getString("resultKey");
             itemId=state.getString("itemId");
             source=source.at(state.getLong("position",source.position));
         }
+        // Android associates the result with the original launch. A singleTop
+        // re-entry may resume this episode or switch to a completely different one.
+        if(resultKey==null&&PlaybackResult.requested(intent,getCallingPackage()))
+            resultKey=WatchHistory.key(source);
         if(itemId==null) itemId=UUID.randomUUID().toString();
         opening=true;
         return true;
@@ -133,6 +142,7 @@ public final class PlayerActivity extends Activity {
         } else if(current==null) {
             finish();return;
         } else if(source==null||!current.mediaId.equals(itemId)) {
+            if(resultKey!=null&&itemId!=null){finish();return;}
             itemId=current.mediaId;
             source=Source.from(current);
         }
@@ -141,6 +151,7 @@ public final class PlayerActivity extends Activity {
         download.setVisibility(source!=null&&Source.web(source.uri)?View.VISIBLE:View.GONE);
         if(controller.getPlayerError()!=null) listener.onPlayerError(controller.getPlayerError());
         sync();
+        checkCompletion();
     }
 
     private void buildPlayer() {
@@ -297,11 +308,12 @@ public final class PlayerActivity extends Activity {
         video.onPause();
         video.setPlayer(null);
         PlaybackService.videoWindow(false);
-        if(controller!=null&&!Settings.enabled(this,Settings.BACKGROUND)&&!isChangingConfigurations()) controller.pause();
+        if(!closed&&owns(controller)&&!Settings.enabled(this,Settings.BACKGROUND)&&!isChangingConfigurations()) controller.pause();
         super.onStop();
     }
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
+        out.putString("resultKey",resultKey);
         out.putString("itemId",itemId);
         if(controller!=null) out.putLong("position",controller.getCurrentPosition());
     }
@@ -310,20 +322,40 @@ public final class PlayerActivity extends Activity {
         if(!addon.handlePermission(request))downloads.permissionResult(request,results);
     }
     @Override public void onBackPressed(){ close(); }
+    private boolean owns(Player player) {
+        MediaItem item=player==null?null:player.getCurrentMediaItem();
+        return item!=null&&item.mediaId.equals(itemId);
+    }
+    private boolean returningEpisode() {
+        return resultKey!=null&&source!=null&&resultKey.equals(WatchHistory.key(source));
+    }
+    private void checkCompletion() {
+        // Keep listening while stopped (screen off) and in PiP. Android delivers an
+        // activity result only on finish, so do not wait for a final Back press.
+        if(resultKey==null||opening||closed||isFinishing()||isDestroyed()||!owns(controller)
+                ||controller.getPlaybackState()!=Player.STATE_ENDED||controller.getPlayerError()!=null
+                ||controller.isCurrentMediaItemLive()||controller.isCurrentMediaItemDynamic()||!returningEpisode())return;
+        close();
+    }
     private void close() {
-        if(closed) return;
+        if(closed)return;
         closed=true;
         PlaybackService.checkpoint();
-        if(controller!=null&&controller.getCurrentMediaItem()!=null&&controller.getCurrentMediaItem().mediaId.equals(itemId)) {
-            WatchHistory.Entry live=PlaybackService.current();
-            long position=live==null?controller.getCurrentPosition():live.source.position;
-            long duration=live==null?controller.getDuration():live.duration;
-            boolean ended=controller.getPlaybackState()==Player.STATE_ENDED;
-            if(!ended&&controller.getPlayerError()!=null&&source!=null)position=history.restore(source).position;
-            setResult(RESULT_OK,new Intent("com.mxtech.intent.result.VIEW")
-                    .putExtra("position",(int)Math.min(position,Integer.MAX_VALUE))
-                    .putExtra("duration",(int)Math.min(Math.max(0,duration),Integer.MAX_VALUE))
-                    .putExtra("end_by",ended?"playback_completion":"user"));
+        Player session=PlaybackService.currentPlayer();
+        if(owns(controller)&&(session==null||owns(session))) {
+            // Read the service's clock for background playback. A finished controller
+            // already has the final timeline even if its service is shutting down.
+            Player player=session==null||controller.getPlaybackState()==Player.STATE_ENDED?controller:session;
+            long position=player.getContentPosition();
+            boolean failed=player.getPlayerError()!=null;
+            if(failed&&source!=null)position=history.restore(source).position;
+            boolean finite=!failed&&!player.isCurrentMediaItemLive()&&!player.isCurrentMediaItemDynamic();
+            boolean returning=returningEpisode();
+            if(resultKey==null||returning){
+                Intent result=PlaybackResult.create(position,player.getContentDuration(),
+                        player.getPlaybackState(),finite,returning);
+                if(PlaybackResult.canDeliver(this,getCallingPackage(),result))setResult(RESULT_OK,result);
+            }
             controller.stop();
             controller.clearMediaItems();
         }

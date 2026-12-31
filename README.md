@@ -20,6 +20,16 @@ To seek, drag sideways on the timeline. A tap or a swipe up toward the Android n
 
 Open the **Settings** gear for playback, help and app updates. The three playback switches start enabled. **Play during calls** allows audio to mix with other apps and keeps Drift from pausing itself on audio focus loss. The phone, a Bluetooth headset, or the call app can still mute or interrupt media. Headphone disconnection pauses playback to avoid unexpected speaker audio.
 
+## Watched episodes in Stremio
+
+Start the episode **from Stremio** and choose either Drift edition as the external player. When a video finishes, Drift closes the player and sends Stremio a completion result. This also works if the player is in picture-in-picture or the screen is off and playback is still running. Stremio may process the result when you return to it.
+
+To skip the credits, use the player's **Back** arrow or Android Back after reaching 90% of a video with a known duration. Drift reports completion on exit. Reaching 90% by itself never interrupts the video. Stremio controls the watched checkmark and any automatic next episode.
+
+An earlier exit saves your place in Drift. Drift ordinarily sends the position and duration to the caller as well. Stremio for Android 2.3.2 can mistake a partial result for a watched episode. When Drift identifies that version it keeps partial progress locally instead. Start the same episode from Stremio again to resume and report completion.
+
+The result belongs to the original Android playback request. Opening a downloaded file, pasting a link or starting a separate session from Drift cannot update Stremio on its own. Force-closing either app can break the connection. Drift needs no Stremio login or library access.
+
 ## Continue watching
 
 After playing an episode in Drift, return to the Drift home screen and tap **Resume**. The card shows the most recent unfinished video and its position. It reconnects to a running player, or reopens the saved link when playback has closed. **Open Stremio** is still available for choosing a different video.

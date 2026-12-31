@@ -67,7 +67,8 @@ final class Source {
         title=title.replaceAll("[\\p{Cntrl}\\p{Cf}]"," ").trim();
         if(title.length()>200) title=title.substring(0,200);
         Bundle extras=intent.getExtras();
-        long ms=extras==null?0:VideoFiles.position(extras.get("position"));
+        long ms=extras==null?0:VideoFiles.position(extras.get(
+                extras.containsKey("position")?"position":"startfrom"));
         String type=intent.getType();
         return new Source(uri,title,type!=null?type.toLowerCase(Locale.ROOT):"",ms);
     }

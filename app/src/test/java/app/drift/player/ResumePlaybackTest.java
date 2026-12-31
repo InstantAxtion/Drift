@@ -5,6 +5,7 @@ import android.content.*;
 import android.net.Uri;
 import android.os.Looper;
 import androidx.media3.common.Player;
+import androidx.media3.common.ForwardingSimpleBasePlayer;
 import androidx.media3.session.MediaSessionService;
 import org.junit.*;
 import org.junit.runner.RunWith;
@@ -93,6 +94,117 @@ public class ResumePlaybackTest {
             idle();
             assertEquals(current,player.getCurrentMediaItem().requestMetadata.mediaUri);
             assertEquals(960_123,player.getCurrentPosition());
+        }
+    }
+
+    // Only the decoder end signal is simulated. Exercise the actual MediaSession,
+    // controller callbacks, Android activity result, and background lifecycle.
+    private static final class TestPlayback extends ForwardingSimpleBasePlayer {
+        private boolean ended;
+        TestPlayback(Player player){super(player);}
+        void endEpisode(){ended=true;invalidateState();}
+        @Override protected State getState(){
+            State state=super.getState();
+            if(!ended||state.timeline.isEmpty())return state;
+            return state.buildUpon().setPlayerError(null).setIsLoading(false)
+                    .setPlaybackState(STATE_ENDED).setContentPositionMs(2_000_000).build();
+        }
+    }
+    private TestPlayback withEndSignal(){
+        TestPlayback playback=new TestPlayback(player);
+        service.get().onGetSession(null).setPlayer(playback);
+        return playback;
+    }
+    private void completesEpisode(boolean background){
+        TestPlayback playback=withEndSignal();
+        Intent open=episode("four",0).putExtra("return_result",true).putExtra("startfrom",0);
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,open).setup()){
+            idle();
+            if(background)screen.pause().stop();
+            assertFalse(screen.get().isFinishing());
+            assertNull(shadowOf(screen.get()).getResultIntent());
+            playback.endEpisode();
+            idle();
+            assertTrue(screen.get().isFinishing());
+            var result=shadowOf(screen.get());
+            assertEquals(android.app.Activity.RESULT_OK,result.getResultCode());
+            Intent reply=result.getResultIntent();
+            assertEquals("com.mxtech.intent.result.VIEW",reply.getAction());
+            assertEquals("playback_completion",reply.getStringExtra("end_by"));
+            assertEquals(2_000_000,reply.getIntExtra("position",-1));
+            assertEquals(2_000_000L,reply.getLongExtra("extra_position",-1));
+            assertEquals(0,player.getMediaItemCount());
+        }
+    }
+    @Test public void stremioAutomaticallyReceivesCompletionInForeground(){completesEpisode(false);}
+    @Test public void stremioAutomaticallyReceivesCompletionWithScreenOff(){completesEpisode(true);}
+    @Test public void standalonePlaybackKeepsReplayControlsAfterEnding(){
+        TestPlayback playback=withEndSignal();
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0)).setup()){
+            idle();
+            playback.endEpisode();
+            idle();
+            assertFalse(screen.get().isFinishing());
+            assertEquals(1,player.getMediaItemCount());
+        }
+    }
+    @Test public void earlierExitReportsPositionWithoutCompletion(){
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0).putExtra("return_result",true)).setup()){
+            idle();
+            player.seekTo(123_456);
+            idle();
+            screen.get().onBackPressed();
+            idle();
+            Intent result=shadowOf(screen.get()).getResultIntent();
+            assertEquals("user",result.getStringExtra("end_by"));
+            assertEquals(123_456,result.getIntExtra("position",-1));
+            assertEquals(123_456L,result.getLongExtra("extra_position",-1));
+            assertEquals(123_456L,history.last().source.position);
+        }
+    }
+    @Test public void replacedItemCannotCompleteOrStopAnotherEpisode(){
+        TestPlayback playback=withEndSignal();
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0).putExtra("return_result",true)).setup()){
+            idle();
+            screen.pause().stop();
+            player.setMediaItem(Source.read(app,episode("five",0)).item("five"));
+            idle();
+            playback.endEpisode();
+            idle();
+            screen.get().onBackPressed();
+            idle();
+            assertNull(shadowOf(screen.get()).getResultIntent());
+            assertEquals("five",player.getCurrentMediaItem().mediaId);
+        }
+    }
+
+    @Test public void returnChannelSurvivesPictureInPictureAndSameEpisodeResume(){
+        TestPlayback playback=withEndSignal();
+        Intent open=episode("four",0).putExtra("return_result",true);
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,open).setup()){
+            idle();
+            screen.newIntent(episode("four",0));
+            idle();
+            screen.get().onPictureInPictureModeChanged(true,app.getResources().getConfiguration());
+            screen.pause();
+            assertFalse(screen.get().isFinishing());
+            playback.endEpisode();
+            idle();
+            assertEquals("playback_completion",shadowOf(screen.get()).getResultIntent().getStringExtra("end_by"));
+        }
+    }
+    @Test public void reusingActivityForOtherEpisodeCannotReturnItToOriginalCaller(){
+        TestPlayback playback=withEndSignal();
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0).putExtra("return_result",true)).setup()){
+            idle();
+            screen.newIntent(episode("five",0));
+            idle();
+            playback.endEpisode();
+            idle();
+            assertFalse(screen.get().isFinishing());
+            screen.get().onBackPressed();
+            idle();
+            assertNull(shadowOf(screen.get()).getResultIntent());
         }
     }
 }
