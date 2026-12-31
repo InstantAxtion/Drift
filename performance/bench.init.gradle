@@ -1,0 +1,6 @@
+// Opt-in local HTTP benchmark. No test video or server is added to the APK.
+allprojects { p ->
+    p.plugins.withId('com.android.application') {
+        p.android.sourceSets.test.java.srcDir(p.rootProject.file('performance'))
+    }
+}

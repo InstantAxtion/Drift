@@ -20,6 +20,14 @@ To seek, drag sideways on the timeline. A tap or a swipe up toward the Android n
 
 Open the **Settings** gear for playback, help and app updates. The three playback switches start enabled. **Play during calls** allows audio to mix with other apps and keeps Drift from pausing itself on audio focus loss. The phone, a Bluetooth headset, or the call app can still mute or interrupt media. Headphone disconnection pauses playback to avoid unexpected speaker audio.
 
+## Smoother streaming
+
+Both editions adjust buffering automatically for on-demand videos with a known length. Drift can start with half a second of video when data is arriving quickly. Slower streams keep the usual one-second target. After a stall, Drift aims to collect 3.5 seconds before resuming to reduce repeated interruptions.
+
+On an unmetered connection, Drift can read up to about 90 seconds ahead when memory allows. Metered connections and low-RAM phones keep the usual 50-second target. Reading ahead can use more data if you leave early. No extra copy of the video is saved on disk. Live streams and local files keep the original buffering rules.
+
+Drift starts work after Stremio hands over the stream. If a connection stays slower than the video requires, a smaller file or lower bitrate can help. See the [streaming test results](performance/README.md) for measured startup times and simulated slowdowns.
+
 ## Watched episodes in Stremio
 
 Start the episode **from Stremio** and choose either Drift edition as the external player. When a video finishes, Drift closes the player and sends Stremio a completion result. This also works if the player is in picture-in-picture or the screen is off and playback is still running. Stremio may process the result when you return to it.

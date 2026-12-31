@@ -47,6 +47,7 @@ public final class PlaybackService extends MediaSessionService {
         super.onCreate();
         history=new WatchHistory(this);
         player=new ExoPlayer.Builder(this,new DefaultRenderersFactory(this).setEnableDecoderFallback(true))
+                .setLoadControl(StreamBuffer.create(this))
                 .setSeekParameters(SeekParameters.EXACT)
                 .setWakeMode(C.WAKE_MODE_LOCAL)
                 .setHandleAudioBecomingNoisy(true)
