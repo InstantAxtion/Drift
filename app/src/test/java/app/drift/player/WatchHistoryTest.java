@@ -20,6 +20,39 @@ public class WatchHistoryTest {
     private final Application app=RuntimeEnvironment.getApplication();
     private final WatchHistory history=new WatchHistory(app);
 
+    @Test public void upgradingRemovesOnlyTheRetiredConnectionAndPreservesTheLatestBookmark(){
+        Settings.preferences(app).edit().putString("torboxAccess","old ciphertext")
+                .putBoolean(Settings.NEXT,false).apply();
+        Updates.prefs(app).edit().putString("access","update ciphertext").apply();
+        Source fresh=new Source(Uri.parse("https://example.org/from-stremio"),
+                "North.Shore.S01E05.mkv","video/*",0);
+        history.save(fresh,30_000,500_000);
+        history.playing(fresh,32_345,500_000);
+        // Version 2.20 stored the private reference alongside a normal episode ID.
+        SharedPreferences watch=app.getSharedPreferences("watch",Context.MODE_PRIVATE);
+        watch.edit().putString("uri","drift-torbox://library/4/5/opaque").apply();
+        new InstallResult().onReceive(app,new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        assertFalse(Settings.preferences(app).contains("torboxAccess"));
+        assertFalse(Settings.enabled(app,Settings.NEXT));
+        assertEquals("update ciphertext",Updates.prefs(app).getString("access",""));
+        assertFalse(watch.contains("uri"));
+        WatchHistory reopened=new WatchHistory(app);
+        assertNull(reopened.last());
+        assertEquals(32_345,reopened.restore(fresh).position);
+    }
+
+    @Test public void firstLaunchAlsoCleansUpAndKeepsOrdinaryStremioLinksPlayable(){
+        Source source=new Source(Uri.parse("https://cdn.torbox.app/North.Shore.S01E05.mkv"),
+                "North Shore S01E05","video/*",0);
+        history.save(source,72_000,300_000);
+        Settings.preferences(app).edit().putString("torboxAccess","old ciphertext").apply();
+        WatchHistory again=new WatchHistory(app);
+        assertFalse(Settings.preferences(app).contains("torboxAccess"));
+        assertEquals(source.uri,again.last().source.uri);
+        assertEquals(72_000,again.last().source.position);
+        assertEquals(source.uri,Source.read(app,again.last().open(app)).uri);
+    }
+
     @Test public void rotatingTokensAndOlderStremioTimeDoNotRewindOrMixEpisodeFiles(){
         Source first=new Source(Uri.parse("https://example.org/file?torrent_id=42&file_id=8&token=old"),
                 "Episode 8","video/*",12_345);

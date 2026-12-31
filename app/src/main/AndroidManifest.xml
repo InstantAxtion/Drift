@@ -34,7 +34,6 @@
         </activity>
         <activity android:name=".DownloadsActivity" android:exported="false"/>
         <activity android:name=".SettingsActivity" android:exported="false"/>
-        <activity android:name=".TorBoxActivity" android:exported="false"/>
         <activity android:name=".ChangesActivity" android:exported="false"/>
         <activity android:name=".UpdatesActivity" android:exported="false" android:launchMode="singleTop"/>
         <receiver android:name=".InstallResult" android:exported="false">

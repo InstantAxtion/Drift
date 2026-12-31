@@ -130,6 +130,8 @@ public class NextEpisodeTest {
             View root=settings.getWindow().getDecorView();
             root.findViewsWithText(labels,"Clear watch history",View.FIND_VIEWS_WITH_TEXT);
             assertTrue(labels.isEmpty());
+            root.findViewsWithText(labels,"TorBox",View.FIND_VIEWS_WITH_TEXT|View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+            assertTrue(labels.isEmpty());
             root.findViewsWithText(labels,"Next episode",View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
             Switch next=(Switch)labels.get(0);
             assertTrue(next.isChecked());

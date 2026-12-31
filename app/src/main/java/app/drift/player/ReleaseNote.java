@@ -2,8 +2,10 @@ package app.drift.player;
 
 /** Shared releases. Each edition includes its own history, newest first. */
 record ReleaseNote(String version,String title,String description) {
-    static final ReleaseNote V2_20=new ReleaseNote("2.20","TorBox autoplay",
-            "Connect TorBox in Settings to play matching episodes from your library in a row, even with the screen off. Look for TorBox in the Next episode button.");
+    static final ReleaseNote V2_21=new ReleaseNote("2.21","Simpler playback",
+            "Removed the TorBox connection and its saved sign-in. Choose your stream in Stremio as usual. Next episode still opens Stremio or plays a matching download.");
+    static final ReleaseNote V2_20=new ReleaseNote("2.20","Library playback",
+            "This version added optional account-based autoplay. Version 2.21 removed it.");
     static final ReleaseNote V2_19=new ReleaseNote("2.19","Next episode",
             "Open the next episode in Stremio or play the next matching download. Turn it off in Playback. We removed the clear history button and kept Resume.");
     static final ReleaseNote V2_18=new ReleaseNote("2.18","Offline release notes",

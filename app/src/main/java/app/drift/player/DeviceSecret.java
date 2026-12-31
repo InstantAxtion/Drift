@@ -9,10 +9,12 @@ import java.security.*;
 import javax.crypto.*;
 import javax.crypto.spec.GCMParameterSpec;
 
-/** Independent, installation-specific keys. Keep the original update key alias across upgrades. */
+/** Installation-specific storage for the existing GitHub update key. */
 final class DeviceSecret {
     static final DeviceSecret UPDATES=new DeviceSecret("Drift.privateUpdates");
-    static final DeviceSecret TORBOX=new DeviceSecret("Drift.torbox");
+    static void clearLegacyPlaybackKey(){
+        new DeviceSecret("Drift.torbox").clear();
+    }
     private final String alias;
     private DeviceSecret(String alias){this.alias=alias;}
     private static KeyStore store() throws GeneralSecurityException,IOException {

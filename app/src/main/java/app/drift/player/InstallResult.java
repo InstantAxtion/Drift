@@ -52,6 +52,7 @@ public final class InstallResult extends BroadcastReceiver {
     @Override public void onReceive(Context context,Intent intent){
         Context app=context.getApplicationContext();
         if(Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())){
+            Settings.removeLegacyConnection(app);
             installed(app);
             Updates.cancelLegacyChecks(app);
             return;
