@@ -41,16 +41,10 @@ public final class SettingsActivity extends Activity {
         page.addView(options,u.lp(MATCH,WRAP));
         u.gap(page,15);
         addon=Edition.settings(u,page);
-        LinearLayout update=u.row();
-        u.pad(update,14,12);
-        update.addView(u.icon("M20 11A8 8 0 1 0 19 16M20 5V11H14",ACCENT,20),u.lp(25,25));
-        u.gap(update,10);
-        update.addView(u.text("App updates",15,ACCENT,true),u.grow());
-        update.addView(u.text("v"+BuildConfig.VERSION_NAME,14,MUTED,false));
-        u.gap(update,9);
-        update.addView(u.icon(RIGHT,MUTED,17),u.lp(20,20));
-        u.action(update,Color.TRANSPARENT,16,v->startActivity(new Intent(this,UpdatesActivity.class)));
-        page.addView(update,u.lp(MATCH,WRAP));
+        link(page,"M20 11A8 8 0 1 0 19 16M20 5V11H14","App updates",
+                "v"+BuildConfig.VERSION_NAME,UpdatesActivity.class);
+        link(page,"M6 3H14L20 9V19Q20 21 18 21H6Q4 21 4 19V5Q4 3 6 3ZM14 3V9H20M8 12H16M8 16H14",
+                getString(R.string.whats_changed),null,ChangesActivity.class);
         LinearLayout clear=u.row();
         u.pad(clear,14,12);
         clear.addView(u.icon("M4 6H20M9 6V3H15V6M6 6L7 21H17L18 6M10 10V17M14 10V17",ACCENT,20),u.lp(25,25));
@@ -72,6 +66,18 @@ public final class SettingsActivity extends Activity {
     @Override protected void onPause(){
         addon.hide();
         super.onPause();
+    }
+    private void link(LinearLayout parent,String icon,String title,String detail,Class<? extends Activity> screen) {
+        LinearLayout row=u.row();
+        u.pad(row,14,12);
+        row.addView(u.icon(icon,ACCENT,20),u.lp(25,25));
+        u.gap(row,10);
+        row.addView(u.text(title,15,ACCENT,true),u.grow());
+        if(detail!=null)row.addView(u.text(detail,14,MUTED,false));
+        u.gap(row,9);
+        row.addView(u.icon(RIGHT,MUTED,17),u.lp(20,20));
+        u.action(row,Color.TRANSPARENT,16,v->startActivity(new Intent(this,screen)));
+        parent.addView(row,u.lp(MATCH,WRAP));
     }
     private void line(LinearLayout parent) {
         View line=new View(this);

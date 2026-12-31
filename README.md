@@ -107,6 +107,10 @@ Drift Player Timer restores the countdown from its saved deadline after an updat
 
 The timer follows elapsed time through screen lock. Android can delay delivery under power restrictions. The app skips missed repeats and keeps future alerts on the same 12-minute schedule. Check-ins stay on local clock time.
 
+## What’s changed
+
+Open **Settings → What’s changed** to read the notes for your installed version. Scroll down for earlier releases that changed your edition. The notes work offline and opening them never checks for updates.
+
 ## Check for an update
 
 Open **Settings → App updates → Check for new update**. Checks run only when requested. Each edition verifies its own download, package ID and signature. To add the other edition, use its download link above.

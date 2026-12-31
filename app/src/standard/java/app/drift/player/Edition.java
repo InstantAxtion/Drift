@@ -7,6 +7,42 @@ import static app.drift.player.Ui.*;
 /** Timer and check-in controls are compiled into the standard edition only. */
 final class Edition {
     static final String HEADLINE="Player + timer";
+    static ReleaseNote[] changes(){
+        return new ReleaseNote[]{
+            ReleaseNote.V2_18,
+            new ReleaseNote("2.17","A new name",
+                    "Drift is now Drift Player Timer. Look for this name when choosing a player in Stremio."),
+            new ReleaseNote("2.16","Countdown without a badge",
+                    "The countdown stays in your notifications without adding a red dot to the app icon."),
+            ReleaseNote.V2_15,
+            ReleaseNote.V2_12,
+            ReleaseNote.V2_11,
+            new ReleaseNote("2.10","Two player editions",
+                    "You can install Drift Player alongside this app. Each keeps separate settings and watch history."),
+            new ReleaseNote("2.9","Discord call alerts",
+                    "Optional Discord notification access lets alerts adjust to your microphone’s mute status."),
+            new ReleaseNote("2.8","Check-ins keep your schedule",
+                    "Regular alerts stay 12 minutes apart. If both alerts fall in the same minute, only the check-in plays."),
+            new ReleaseNote("2.7","Persistent countdown",
+                    "The countdown stays visible when you close a video. You can also check for updates during playback."),
+            new ReleaseNote("2.6","Check-in timing",
+                    "This version restarted the countdown at each check-in. Version 2.8 changed that behavior."),
+            new ReleaseNote("2.5","Lower battery use",
+                    "Supported videos pause picture decoding while the screen is off. Timer alerts also adjust during calls."),
+            new ReleaseNote("2.4","Resume from home",
+                    "Resume your last video from the home screen. Update checks run only when you request one."),
+            new ReleaseNote("2.3","In-app updates",
+                    "The app can download and verify an update before handing it to Android for installation."),
+            new ReleaseNote("2.2","Spoken check-ins",
+                    "The timer keeps running between episodes. Optional check-ins play two minutes before each hour and half hour."),
+            new ReleaseNote("2.1","Easier controls",
+                    "The countdown is larger in notifications. Drag sideways on the timeline to seek."),
+            new ReleaseNote("2.0","Repeating timer",
+                    "A 12-minute timer works on its own or alongside a video."),
+            new ReleaseNote("1.0","First release",
+                    "Open videos from Stremio, listen with the screen off, use picture-in-picture and save files for offline playback.")
+        };
+    }
     static final String HELP="Tap Timer off in the player to start a repeating 12-minute alert. You can also start it from Timer only and stop it in notifications.\n\n";
 
     static ScreenAddon home(Ui u,LinearLayout page){

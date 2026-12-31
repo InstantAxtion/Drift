@@ -1,3 +1,4 @@
 <resources>
     <item type="id" name="open_settings"/>
+    <item type="id" name="release_scroll"/>
 </resources>

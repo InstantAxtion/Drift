@@ -1,3 +1,4 @@
 <resources>
+    <string name="whats_changed">What’s changed</string>
     <string name="watch_progress">%1$s\u0020\u0020/\u0020\u0020%2$s</string>
 </resources>

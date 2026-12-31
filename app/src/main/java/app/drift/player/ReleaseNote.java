@@ -1,0 +1,13 @@
+package app.drift.player;
+
+/** Shared releases. Each edition includes its own history, newest first. */
+record ReleaseNote(String version,String title,String description) {
+    static final ReleaseNote V2_18=new ReleaseNote("2.18","Offline release notes",
+            "Read what changed in this edition from Settings, even without an internet connection.");
+    static final ReleaseNote V2_15=new ReleaseNote("2.15","A new blue theme",
+            "Navy backgrounds and sky-blue controls match the blue wave icon.");
+    static final ReleaseNote V2_12=new ReleaseNote("2.12","Smoother streaming",
+            "Videos start sooner on fast connections. After a stall, the player buffers a little more to reduce repeated pauses.");
+    static final ReleaseNote V2_11=new ReleaseNote("2.11","Watched episodes in Stremio",
+            "When you start an episode from Stremio, the player reports completion at the end or if you exit after 90%.");
+}
