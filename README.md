@@ -4,7 +4,7 @@
 
 Both editions are external video players for Android 8 and later. Sign in to GitHub with access to this private repository to download an APK.
 
-- **Drift Player** has a mint play icon and includes screen-off audio, picture-in-picture, downloads, saved progress, playback during calls and manual updates. It omits the timer, alarms, check-ins and Discord notification listener.
+- **Drift Player** has a blue wave and white play icon and includes screen-off audio, picture-in-picture, downloads, saved progress, playback during calls and manual updates. It omits the timer, alarms, check-ins and Discord notification listener.
 - **Drift** has a purple play icon and includes the repeating timer and check-ins alongside the same player.
 
 You can install both. Each has its own history, preferences and update connection. A timer already running in Drift keeps going until you stop it there.
