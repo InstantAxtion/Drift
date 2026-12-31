@@ -1,0 +1,32 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <application>
+        <activity android:name=".TimerActivity" android:exported="false" android:launchMode="singleTop"/>
+        <receiver android:name=".TimerReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+        <service android:name=".DiscordCalls" android:exported="false"
+                android:label="@string/discord_listener"
+                android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
+            <meta-data android:name="android.service.notification.default_filter_types"
+                android:value="ongoing"/>
+            <meta-data android:name="android.service.notification.disabled_filter_types"
+                android:value="conversations|alerting|silent"/>
+        </service>
+        <service android:name=".CountdownService" android:exported="false"
+                android:stopWithTask="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-started repeating timer with a visible countdown and pause and stop controls independent of video playback"/>
+        </service>
+    </application>
+</manifest>

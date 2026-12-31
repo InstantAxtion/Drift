@@ -1,25 +1,19 @@
 package app.drift.player;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.ActivityNotFoundException;
-import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.Switch;
-import android.widget.TextView;
 
 import static app.drift.player.Ui.*;
 
 public final class SettingsActivity extends Activity {
     private Ui u;
-    private TextView discordState;
-    private final Runnable refreshDiscord=this::showDiscordState;
+    private ScreenAddon addon;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -46,26 +40,12 @@ public final class SettingsActivity extends Activity {
         option(options,CALL,"Play during calls","Android may mute the audio",Settings.MIX,true);
         page.addView(options,u.lp(MATCH,WRAP));
         u.gap(page,15);
-        LinearLayout discord=u.row();
-        u.pad(discord,17,15);
-        discord.addView(u.icon(CALL,LILAC,23),u.lp(26,30));
-        u.gap(discord,15);
-        LinearLayout label=u.column();
-        label.addView(u.text("Discord call alerts",16,WHITE,true));
-        u.gap(label,5);
-        discordState=u.text("",14,MUTED,false);
-        label.addView(discordState);
-        discord.addView(label,u.grow());
-        u.gap(discord,8);
-        discord.addView(u.icon(RIGHT,MUTED,17),u.lp(20,20));
-        u.action(discord,PANEL,20,v->discordInfo());
-        page.addView(discord,u.lp(MATCH,WRAP));
-        u.gap(page,15);
+        addon=Edition.settings(u,page);
         LinearLayout update=u.row();
         u.pad(update,14,12);
-        update.addView(u.icon("M20 11A8 8 0 1 0 19 16M20 5V11H14",LILAC,20),u.lp(25,25));
+        update.addView(u.icon("M20 11A8 8 0 1 0 19 16M20 5V11H14",ACCENT,20),u.lp(25,25));
         u.gap(update,10);
-        update.addView(u.text("App updates",15,LILAC,true),u.grow());
+        update.addView(u.text("App updates",15,ACCENT,true),u.grow());
         update.addView(u.text("v"+BuildConfig.VERSION_NAME,14,MUTED,false));
         u.gap(update,9);
         update.addView(u.icon(RIGHT,MUTED,17),u.lp(20,20));
@@ -73,9 +53,9 @@ public final class SettingsActivity extends Activity {
         page.addView(update,u.lp(MATCH,WRAP));
         LinearLayout clear=u.row();
         u.pad(clear,14,12);
-        clear.addView(u.icon("M4 6H20M9 6V3H15V6M6 6L7 21H17L18 6M10 10V17M14 10V17",LILAC,20),u.lp(25,25));
+        clear.addView(u.icon("M4 6H20M9 6V3H15V6M6 6L7 21H17L18 6M10 10V17M14 10V17",ACCENT,20),u.lp(25,25));
         u.gap(clear,10);
-        clear.addView(u.text("Clear watch history",15,LILAC,true),u.grow());
+        clear.addView(u.text("Clear watch history",15,ACCENT,true),u.grow());
         u.action(clear,Color.TRANSPARENT,16,v->u.show(new android.app.AlertDialog.Builder(this)
                 .setTitle("Clear watch history?")
                 .setMessage("Remove saved positions and the last video link from this phone. Active playback will keep saving progress.")
@@ -87,40 +67,11 @@ public final class SettingsActivity extends Activity {
     }
     @Override protected void onResume(){
         super.onResume();
-        DiscordCalls.observe(refreshDiscord);
-        showDiscordState();
+        addon.show();
     }
     @Override protected void onPause(){
-        DiscordCalls.remove(refreshDiscord);
+        addon.hide();
         super.onPause();
-    }
-    private void showDiscordState(){
-        discordState.setText(switch(DiscordCalls.current()){
-            case OPEN -> "Discord mic on";
-            case MUTED -> "Discord mic muted";
-            case UNKNOWN -> "In a call · Mute status unknown";
-            case NO_CALL -> DiscordCalls.connected()?"Access on · No call controls detected":"Set up mute detection";
-        });
-    }
-    private void discordInfo(){
-        u.show(new AlertDialog.Builder(this).setTitle("Discord call alerts")
-                .setMessage("With Ring + vibrate, both timer alerts use 50% when muted, vibration only when unmuted and 25% if a detected call’s mute status is unclear.\n\nAndroid notification access is optional and can expose other apps’ notifications. Drift checks Discord’s ongoing call controls on this phone. It ignores message text and keeps call status only in memory.\n\nTo enable or revoke access, select Drift in Android settings.")
-                .setNegativeButton("Cancel",null)
-                .setPositiveButton("Open settings",(d,w)->openDiscordAccess()));
-    }
-    private void openDiscordAccess(){
-        if(Build.VERSION.SDK_INT>=30){
-            try {
-                startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-                        .putExtra(android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
-                                new ComponentName(this,DiscordCalls.class).flattenToString()));
-                return;
-            } catch(ActivityNotFoundException|SecurityException unavailable){ /* Try the full list. */ }
-        }
-        try {startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
-        catch(ActivityNotFoundException|SecurityException unavailable){
-            u.toast("Look for Notification access in Android settings.");
-        }
     }
     private void line(LinearLayout parent) {
         View line=new View(this);
@@ -133,7 +84,7 @@ public final class SettingsActivity extends Activity {
         LinearLayout row=u.row();
         row.setMinimumHeight(u.d(80));
         u.pad(row,17,16);
-        row.addView(u.icon(icon,LILAC,23),u.lp(26,30));
+        row.addView(u.icon(icon,ACCENT,23),u.lp(26,30));
         u.gap(row,15);
         LinearLayout copy=u.column();
         copy.addView(u.text(title,16,WHITE,true));
@@ -151,6 +102,6 @@ public final class SettingsActivity extends Activity {
         parent.addView(row,u.lp(MATCH,WRAP));
     }
     private void help() {
-        u.info("Playing with Drift","In Stremio, select an external player in the playback settings, or use the external player icon while watching. Choose Drift when Android asks.\n\nTap Timer off in the player to start a repeating 12-minute alert. You can also start it from Timer only and stop it in notifications.\n\nGo Home for a floating player. Lock your phone to keep listening. Drag sideways on the timeline to seek. Back closes the video.\n\nPlay during calls lets audio mix with other apps. Your device or call app can still mute media.\n\nTo watch offline, tap the download arrow during playback. Direct video files can be saved. Live streams and playlists need a connection.");
+        u.info("Playing with "+getString(R.string.app_name),"In Stremio, select an external player in the playback settings, or use the external player icon while watching. Choose "+getString(R.string.app_name)+" when Android asks.\n\n"+Edition.HELP+"Go Home for a floating player. Lock your phone to keep listening. Drag sideways on the timeline to seek. Back closes the video.\n\nPlay during calls lets audio mix with other apps. Your device or call app can still mute media.\n\nTo watch offline, tap the download arrow during playback. Direct video files can be saved. Live streams and playlists need a connection.");
     }
 }

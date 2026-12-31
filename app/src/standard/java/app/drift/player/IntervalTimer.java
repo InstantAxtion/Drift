@@ -185,7 +185,7 @@ final class IntervalTimer {
         channel.enableVibration(false);
         notifications.createNotificationChannel(channel);
         Notification.Builder note=new Notification.Builder(context,CHANNEL)
-                .setSmallIcon(R.drawable.ic_timer).setColor(Ui.LILAC)
+                .setSmallIcon(R.drawable.ic_timer).setColor(Ui.ACCENT)
                 .setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_ALARM)
                 .setContentIntent(openTimer()).setShowWhen(false)
                 .setContentTitle(running()?"Next timer alert":"Paused  ·  "+clock(remaining()))

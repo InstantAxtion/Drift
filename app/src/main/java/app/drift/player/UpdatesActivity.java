@@ -66,24 +66,24 @@ public final class UpdatesActivity extends Activity {
         header.addView(u.tool("Back",BACK,v->finish()),u.lp(48,48));
         u.gap(header,6);
         header.addView(u.text("Updates",25,WHITE,true),u.grow());
-        header.addView(u.text("Drift "+BuildConfig.VERSION_NAME,14,MUTED,false));
+        header.addView(u.text(getString(R.string.app_name)+" "+BuildConfig.VERSION_NAME,14,MUTED,false));
         page.addView(header,u.lp(MATCH,58));
         u.gap(page,18);
         LinearLayout card=u.column();
         u.pad(card,18,18);
         card.setBackground(u.surface(PANEL,22));
         LinearLayout title=u.row();
-        title.addView(u.icon(connected?REFRESH:SHIELD,LILAC,24),u.lp(25,30));
+        title.addView(u.icon(connected?REFRESH:SHIELD,ACCENT,24),u.lp(25,30));
         u.gap(title,10);
         title.addView(u.text("Check when you choose",18,WHITE,true),u.grow());
         card.addView(title,u.lp(MATCH,WRAP));
         u.gap(card,10);
-        card.addView(u.text("Tap to check for an update. Drift downloads and verifies it. You can leave a video open. Installing stops playback, so tap Resume when you reopen Drift.",15,MUTED,false));
+        card.addView(u.text("Tap to download and verify the latest update for "+getString(R.string.app_name)+". You can leave a video open. Installing stops playback, so tap Resume when you reopen the app.",15,MUTED,false));
         page.addView(card,u.lp(MATCH,WRAP));
         String status=prefs.getString("status","");
         if(!status.isEmpty()){
             u.gap(page,16);
-            page.addView(u.text(status,15,LILAC,true));
+            page.addView(u.text(status,15,ACCENT,true));
         }
         if(busy){
             u.gap(page,16);
@@ -96,7 +96,7 @@ public final class UpdatesActivity extends Activity {
             u.gap(page,24);
             page.addView(u.text("Connect your private repository",18,WHITE,true));
             u.gap(page,8);
-            page.addView(u.text("Create a fine-grained GitHub token for InstantAxtion/Drift only. Set Contents to Read-only. Paste it here once and Drift will encrypt it on this phone.",15,MUTED,false));
+            page.addView(u.text("Create a fine-grained GitHub token for InstantAxtion/Drift only. Set Contents to Read-only. Paste it here once and the app will encrypt it on this phone.",15,MUTED,false));
             u.gap(page,14);
             page.addView(u.button("Create GitHub token",OUT,false,v->tokenSetup()),u.lp(MATCH,WRAP));
             u.gap(page,14);
@@ -132,13 +132,13 @@ public final class UpdatesActivity extends Activity {
         }
         if(!allowed){
             u.gap(page,20);
-            page.addView(u.text("Turn on “Allow from this source” for Drift in Android settings.",15,WHITE,false));
+            page.addView(u.text("Turn on “Allow from this source” for "+getString(R.string.app_name)+" in Android settings.",15,WHITE,false));
             u.gap(page,10);
             page.addView(u.button("Allow installs",SHIELD,true,v->allowInstalls()),u.lp(MATCH,WRAP));
         }
         u.gap(page,12);
         if(Updates.ready(this)&&allowed){
-            String label=InstallResult.needsConfirmation()?"Confirm update":"Install Drift "+prefs.getString("ready","");
+            String label=InstallResult.needsConfirmation()?"Confirm update":"Install "+getString(R.string.app_name)+" "+prefs.getString("ready","");
             page.addView(u.button(label,DOWNLOAD,true,v->{
                 if(!InstallResult.approve())Updates.installReady(this);
                 render();
@@ -157,7 +157,7 @@ public final class UpdatesActivity extends Activity {
         u.gap(page,24);
         page.addView(u.text("Connected to InstantAxtion/Drift",14,MUTED,false));
         u.gap(page,8);
-        TextView disconnect=u.text("Disconnect GitHub",15,LILAC,true);
+        TextView disconnect=u.text("Disconnect GitHub",15,ACCENT,true);
         u.pad(disconnect,0,14);
         u.action(disconnect,android.graphics.Color.TRANSPARENT,8,v->
                 u.show(new AlertDialog.Builder(this).setTitle("Disconnect GitHub?")
@@ -172,12 +172,12 @@ public final class UpdatesActivity extends Activity {
         try {
             waitingForPermission=true;
             startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));
-        } catch(ActivityNotFoundException e){u.toast("Open Android settings and allow Drift to install apps.");}
+        } catch(ActivityNotFoundException e){u.toast("Open Android settings and allow "+getString(R.string.app_name)+" to install apps.");}
     }
     private void tokenSetup(){
         // This is only account setup. Update checks and downloads always run inside Drift.
         Uri setup=Uri.parse("https://github.com/settings/personal-access-tokens/new").buildUpon()
-                .appendQueryParameter("name","Drift updates").appendQueryParameter("target_name","InstantAxtion")
+                .appendQueryParameter("name",getString(R.string.app_name)+" updates").appendQueryParameter("target_name","InstantAxtion")
                 .appendQueryParameter("contents","read").build();
         try {startActivity(new Intent(Intent.ACTION_VIEW,setup));}
         catch(ActivityNotFoundException e){u.toast("Create a fine-grained token in GitHub developer settings.");}

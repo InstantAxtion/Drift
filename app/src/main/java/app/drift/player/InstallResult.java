@@ -7,7 +7,7 @@ import android.os.Build;
 import java.io.*;
 
 public final class InstallResult extends BroadcastReceiver {
-    private static final String RESULT="app.drift.player.INSTALL_RESULT";
+    private static final String RESULT=BuildConfig.APPLICATION_ID+".INSTALL_RESULT";
     static final int NOTICE=2306;
     private static PendingIntent confirm;
 
@@ -68,7 +68,7 @@ public final class InstallResult extends BroadcastReceiver {
             // The system provided this confirmation intent via our private callback.
             confirm=PendingIntent.getActivity(app,id,action,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
             Updates.status(app,"Android needs your approval to finish the update.");
-            if(!UpdatesActivity.requestApproval())notifyUser(app,"Tap to approve the Drift update",confirm);
+            if(!UpdatesActivity.requestApproval())notifyUser(app,"Tap to approve the "+app.getString(R.string.app_name)+" update",confirm);
         } else failed(app);
     }
     static boolean needsConfirmation(){return confirm!=null;}
@@ -97,7 +97,7 @@ public final class InstallResult extends BroadcastReceiver {
     private static void installed(Context app){
         reset(app);
         Updates.discard(app);
-        Updates.status(app,"Drift "+BuildConfig.VERSION_NAME+" is installed.");
+        Updates.status(app,app.getString(R.string.app_name)+" "+BuildConfig.VERSION_NAME+" is installed.");
     }
     private static void failed(Context app){
         reset(app);
@@ -111,7 +111,7 @@ public final class InstallResult extends BroadcastReceiver {
         if(action==null)action=PendingIntent.getActivity(app,NOTICE,new Intent(app,UpdatesActivity.class),
                 PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         Notification notification=new Notification.Builder(app,channel)
-                .setSmallIcon(R.drawable.ic_timer).setContentTitle("Drift updates").setContentText(message)
+                .setSmallIcon(R.drawable.ic_update).setContentTitle(app.getString(R.string.app_name)+" updates").setContentText(message)
                 .setContentIntent(action).setOnlyAlertOnce(true).setAutoCancel(true).build();
         manager.notify(NOTICE,notification);
     }

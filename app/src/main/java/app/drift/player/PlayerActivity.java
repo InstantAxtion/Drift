@@ -23,20 +23,14 @@ import static app.drift.player.Ui.*;
 
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public final class PlayerActivity extends Activity {
-    static final String RESUME="app.drift.player.RESUME";
+    static final String RESUME=BuildConfig.APPLICATION_ID+".RESUME";
     private Ui u;
     private PlayerView video;
     private LinearLayout toolbar,error;
     private TextView title,explanation;
     private View download;
     private VideoDownload downloads;
-    private TimerControls timerControls;
-    private TextView timerLabel;
-    private TimerDisplay timerDisplay;
-    private void refreshTimer(){
-        IntervalTimer timer=timerControls.timer;
-        timerLabel.setText(timer.running()?IntervalTimer.clock(timer.remaining()):timer.paused()?"Paused":"Timer off");
-    }
+    private ScreenAddon addon=ScreenAddon.NONE;
     private Source source;
     private WatchHistory history;
     private ListenableFuture<MediaController> future;
@@ -118,7 +112,7 @@ public final class PlayerActivity extends Activity {
         MediaItem current=controller.getCurrentMediaItem();
         if(opening&&source!=null&&(current==null||!current.mediaId.equals(itemId))) {
             error.setVisibility(View.GONE);
-            timerVisibility();
+            updateControlVisibility();
             video.setUseController(!isInPictureInPictureMode());
             PlaybackService.checkpoint();
             WatchHistory.Entry live=PlaybackService.current();
@@ -129,7 +123,7 @@ public final class PlayerActivity extends Activity {
                 // an already playing stream at a stale external offset.
                 itemId=current.mediaId;
                 source=live.source;
-                if(!TimerReceiver.alerting())controller.play();
+                if(Edition.canResume())controller.play();
             } else {
                 source=history.restore(source);
                 controller.setMediaItem(source.item(itemId),source.position);
@@ -163,8 +157,8 @@ public final class PlayerActivity extends Activity {
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
         DefaultTimeBar bar=video.findViewById(androidx.media3.ui.R.id.exo_progress);
         if(bar!=null) {
-            bar.setPlayedColor(LILAC);
-            bar.setScrubberColor(LILAC);
+            bar.setPlayedColor(ACCENT);
+            bar.setScrubberColor(ACCENT);
             bar.setOnTouchListener(new SeekGesture(bar));
         }
         View controls=video.findViewById(androidx.media3.ui.R.id.exo_controller);
@@ -176,16 +170,7 @@ public final class PlayerActivity extends Activity {
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setSingleLine();
         toolbar.addView(title,u.grow());
-        timerControls=new TimerControls(this);
-        timerDisplay=new TimerDisplay(timerControls.timer,this::refreshTimer);
-        LinearLayout timerButton=u.row();
-        u.pad(timerButton,9,7);
-        timerButton.addView(u.icon(TimerControls.TIMER,LILAC,18),u.lp(19,22));
-        u.gap(timerButton,6);
-        timerLabel=u.text("Timer off",13,WHITE,true);
-        timerButton.addView(timerLabel);
-        u.action(timerButton,0xd52d293f,25,v->timerControls.showPlayerOptions());
-        toolbar.addView(timerButton,u.lp(WRAP,44));
+        addon=Edition.player(u,toolbar);
         download=u.tool("Download video",DOWNLOAD,v->downloads.confirm(source,controller));
         download.setVisibility(View.GONE);
         toolbar.addView(download,u.lp(48,48));
@@ -193,7 +178,7 @@ public final class PlayerActivity extends Activity {
         frame.addView(toolbar,new FrameLayout.LayoutParams(MATCH,WRAP,Gravity.TOP));
         video.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) state->{
             toolbar.setVisibility(isInPictureInPictureMode()?View.GONE:state);
-            timerVisibility();
+            updateControlVisibility();
         });
         error=u.column();
         error.setGravity(Gravity.CENTER);
@@ -211,7 +196,7 @@ public final class PlayerActivity extends Activity {
         actions.addView(u.button("Retry",RIGHT,true,v->{
             if(controller==null||controller.getCurrentMediaItem()==null){recreate();return;}
             error.setVisibility(View.GONE);
-            timerVisibility();
+            updateControlVisibility();
             if(source!=null){
                 long saved=history.restore(source).position;
                 if(saved>0)controller.seekTo(saved);
@@ -246,7 +231,7 @@ public final class PlayerActivity extends Activity {
     private void problem(String message) {
         explanation.setText(message);
         error.setVisibility(View.VISIBLE);
-        timerVisibility();
+        updateControlVisibility();
         sync();
     }
     private boolean playing() {
@@ -275,7 +260,7 @@ public final class PlayerActivity extends Activity {
         if(!canPip||isInPictureInPictureMode()||controller==null||isFinishing()) return;
         try {if(enterPictureInPictureMode(params())) return;}
         catch(IllegalStateException|IllegalArgumentException ignored) {}
-        if(manual) u.toast("Allow picture-in-picture for Drift in Android settings.");
+        if(manual) u.toast("Allow picture-in-picture for "+getString(R.string.app_name)+" in Android settings.");
     }
     @Override protected void onUserLeaveHint() {
         super.onUserLeaveHint();
@@ -286,19 +271,18 @@ public final class PlayerActivity extends Activity {
         video.setUseController(!pip);
         if(pip) {video.hideController();toolbar.setVisibility(View.GONE);}
         else if(started) {hideSystemBars();video.showController();}
-        timerVisibility();
+        updateControlVisibility();
     }
-    private void timerVisibility(){
-        if(started&&!isInPictureInPictureMode()&&toolbar.getVisibility()==View.VISIBLE
-                &&error.getVisibility()!=View.VISIBLE)timerDisplay.start();
-        else timerDisplay.stop();
+    private void updateControlVisibility(){
+        addon.controlsVisible(started&&!isInPictureInPictureMode()&&toolbar.getVisibility()==View.VISIBLE
+                &&error.getVisibility()!=View.VISIBLE);
     }
     @Override protected void onStart() {
         super.onStart();
         started=true;
         PlaybackService.videoWindow(true);
-        timerControls.timer.ensureNotice();
-        timerVisibility();
+        addon.show();
+        updateControlVisibility();
         video.onResume();
         if(controller!=null) attach();
     }
@@ -309,8 +293,7 @@ public final class PlayerActivity extends Activity {
     @Override protected void onStop() {
         PlaybackService.checkpoint();
         started=false;
-        timerDisplay.stop();
-        timerControls.timer.ensureNotice();
+        addon.hide();
         video.onPause();
         video.setPlayer(null);
         PlaybackService.videoWindow(false);
@@ -324,8 +307,7 @@ public final class PlayerActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(request,permissions,results);
-        if(request==TimerControls.NOTIFICATIONS)timerControls.start();
-        else downloads.permissionResult(request,results);
+        if(!addon.handlePermission(request))downloads.permissionResult(request,results);
     }
     @Override public void onBackPressed(){ close(); }
     private void close() {

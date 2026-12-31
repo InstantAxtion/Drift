@@ -49,7 +49,7 @@ public class DownloadTest {
             if(queued==null)queued=manager.getRequest(1);
             var request=shadowOf(queued);
             assertEquals(link,request.getUri());
-            assertTrue(request.getDestination().getPath().endsWith("/Drift/S1E2.mp4"));
+            assertTrue(request.getDestination().getPath().endsWith("/"+screen.getString(R.string.app_name)+"/S1E2.mp4"));
             assertEquals(DownloadManager.Request.NETWORK_WIFI,request.getAllowedNetworkTypes());
         }
     }

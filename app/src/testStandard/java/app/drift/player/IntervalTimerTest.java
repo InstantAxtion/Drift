@@ -8,6 +8,8 @@ import android.app.*;
 import android.content.*;
 import java.time.Duration;
 import android.os.SystemClock;
+import android.os.Looper;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.*;
 import org.junit.runner.RunWith;
 import org.robolectric.*;
@@ -233,5 +235,24 @@ public class IntervalTimerTest {
             }
             assertTrue(peak>32000);
         }
+    }
+
+    @Test @Config(sdk={33,35}) public void hiddenClockStopsRenderingAndPicksUpElapsedTimeWhenShown(){
+        shadowOf(app.getSystemService(android.app.AlarmManager.class)).setCanScheduleExactAlarms(true);
+        IntervalTimer timer=new IntervalTimer(app);
+        timer.start();
+        AtomicInteger draws=new AtomicInteger();
+        TimerDisplay clock=new TimerDisplay(timer,draws::incrementAndGet);
+        clock.start();
+        clock.start();
+        assertEquals(1,draws.get());
+        clock.stop();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(8));
+        assertEquals(1,draws.get());
+        clock.start();
+        assertEquals(2,draws.get());
+        assertEquals("04:00",IntervalTimer.clock(timer.remaining()));
+        clock.stop();
+        timer.stop();
     }
 }

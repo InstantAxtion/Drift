@@ -4,6 +4,7 @@ import android.content.*;
 import android.media.AudioAttributes;
 import android.os.*;
 import java.io.IOException;
+import androidx.media3.common.Player;
 
 public final class TimerReceiver extends BroadcastReceiver {
     static final int ALERT_MS=3000;
@@ -47,6 +48,30 @@ public final class TimerReceiver extends BroadcastReceiver {
     static void silence(){ if(current!=null)current.finish(); }
     static void mute(){ if(current!=null)current.mute(); }
 
+    static Runnable holdForAlert() {
+        Player player=PlaybackService.currentPlayer();
+        if(player==null) return ()->{};
+        if(!player.getPlayWhenReady()||player.getPlaybackState()==Player.STATE_ENDED
+                ||player.getPlaybackState()==Player.STATE_IDLE) return ()->{};
+        var item=player.getCurrentMediaItem();
+        player.pause();
+        // Never restart a different episode or override manual playback changes.
+        class Hold implements Player.Listener,Runnable {
+            boolean changed;
+            @Override public void onPlayWhenReadyChanged(boolean ready,int reason) { if(ready)changed=true; }
+            @Override public void run() {
+                if(PlaybackService.currentPlayer()!=player) return;
+                player.removeListener(this);
+                if(!changed&&item!=null&&item.equals(player.getCurrentMediaItem())
+                        &&player.getPlaybackState()!=Player.STATE_IDLE&&player.getPlaybackState()!=Player.STATE_ENDED)
+                    player.play();
+            }
+        }
+        Hold hold=new Hold();
+        player.addListener(hold);
+        return hold;
+    }
+
     // Retain the broadcast for just the short alert. Android owns the countdown
     // between intervals, so there is no polling service or all-day wake lock.
     private static final class Alert {
@@ -66,7 +91,7 @@ public final class TimerReceiver extends BroadcastReceiver {
         void play(Context context,boolean ring,boolean checkIn,Runnable held) {
             int duration=checkIn?CHECK_MS:ALERT_MS;
             lock.acquire(duration+2000L);
-            resume=held==null?PlaybackService.holdForAlert():held;
+            resume=held==null?holdForAlert():held;
             if(ring&&AlertAudio.canSound(context)) {
                 try {
                     tone=new AlertAudio(context,AlertAudio.clip(context,checkIn));

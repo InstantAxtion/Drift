@@ -61,7 +61,7 @@ public class HandoffTest {
             root.layout(0,0,780,1680);
             Bitmap result=Bitmap.createBitmap(780,1680,Bitmap.Config.ARGB_8888);
             root.draw(new Canvas(result));
-            File output=new File("build/reports/drift-home.png");
+            File output=new File("build/reports/"+BuildConfig.FLAVOR+"-home.png");
             output.getParentFile().mkdirs();
             try(FileOutputStream file=new FileOutputStream(output)) {result.compress(Bitmap.CompressFormat.PNG,100,file);}
             assertTrue(findSwitches(root).isEmpty());

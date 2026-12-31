@@ -54,11 +54,11 @@ final class Updates {
                 return;
             }
             if(!ready(app)||!release.name.equals(prefs(app).getString("ready",""))){
-                status(app,"Downloading Drift "+release.name+"…");
+                status(app,"Downloading "+app.getString(R.string.app_name)+" "+release.name+"…");
                 File part=new File(app.getNoBackupFilesDir(),"drift-update.part");
                 try {
                     String hash=feed.download(release,part);
-                    status(app,"Verifying Drift "+release.name+"…");
+                    status(app,"Verifying "+app.getString(R.string.app_name)+" "+release.name+"…");
                     UpdateFeed.verify(app,part,hash,release.name);
                     if(Thread.currentThread().isInterrupted())return;
                     if(!part.renameTo(file(app)))throw new IOException();
@@ -78,8 +78,8 @@ final class Updates {
     }
     private static void install(Context app) throws IOException {
         if(!app.getPackageManager().canRequestPackageInstalls()){
-            status(app,"Update downloaded. Allow installs from Drift to continue.");
-            InstallResult.notifyUser(app,"Allow Drift to install your update",null);
+            status(app,"Update downloaded. Allow installs from "+app.getString(R.string.app_name)+" to continue.");
+            InstallResult.notifyUser(app,"Allow "+app.getString(R.string.app_name)+" to install your update",null);
             return;
         }
         SharedPreferences data=prefs(app);
@@ -93,7 +93,8 @@ final class Updates {
     static boolean prepareInstall(Context app) throws IOException {
         FutureTask<Void> capture=new FutureTask<>(PlaybackService::checkpoint,null);
         main.post(()->{
-            if(TimerReceiver.alerting())main.postDelayed(capture,TimerReceiver.CHECK_MS);
+            int delay=Edition.installDelayMs();
+            if(delay>0)main.postDelayed(capture,delay);
             else capture.run();
         });
         try {
@@ -102,10 +103,10 @@ final class Updates {
         catch(ExecutionException|TimeoutException e){throw new IOException(e);}
         finally {capture.cancel(false);}
         // A synchronous commit waits for outstanding apply() writes to the
-        // same preferences. Flush both before PackageInstaller can kill us.
+        // same preferences. Flush before PackageInstaller can kill us.
         if(!app.getSharedPreferences("watch",Context.MODE_PRIVATE).edit().commit()
-                ||!app.getSharedPreferences("intervals",Context.MODE_PRIVATE).edit().commit())
-            throw new IOException("Unable to save playback and timer state");
+                ||!Edition.flushState(app))
+            throw new IOException("Unable to save app state");
         return !Thread.currentThread().isInterrupted();
     }
 

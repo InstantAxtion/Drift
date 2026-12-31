@@ -116,30 +116,7 @@ public final class PlaybackService extends MediaSessionService {
         }
         if(player.isPlaying())main.postDelayed(tick,2000);
     }
-    static Runnable holdForAlert() {
-        PlaybackService service=active;
-        if(service==null) return ()->{};
-        Player player=service.player;
-        if(!player.getPlayWhenReady()||player.getPlaybackState()==Player.STATE_ENDED
-                ||player.getPlaybackState()==Player.STATE_IDLE) return ()->{};
-        var item=player.getCurrentMediaItem();
-        player.pause();
-        // Never restart a different episode or override manual playback changes.
-        class Hold implements Player.Listener,Runnable {
-            boolean changed;
-            @Override public void onPlayWhenReadyChanged(boolean ready,int reason) { if(ready)changed=true; }
-            @Override public void run() {
-                if(active!=service) return;
-                player.removeListener(this);
-                if(!changed&&item!=null&&item.equals(player.getCurrentMediaItem())
-                        &&player.getPlaybackState()!=Player.STATE_IDLE&&player.getPlaybackState()!=Player.STATE_ENDED)
-                    player.play();
-            }
-        }
-        Hold hold=new Hold();
-        player.addListener(hold);
-        return hold;
-    }
+    static Player currentPlayer(){return active==null?null:active.player;}
     private void applyAudioPolicy() {
         // In mixing mode Drift never requests exclusive focus or reacts to transient focus loss.
         // Call routing, call muting and headphone disconnects remain under Android's control.

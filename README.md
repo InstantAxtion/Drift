@@ -1,14 +1,19 @@
-# Drift
+# Drift and Drift Player
 
-[Download Drift for Android](https://github.com/InstantAxtion/Drift/raw/refs/heads/downloads/Drift.apk) · [All releases](https://github.com/InstantAxtion/Drift/releases)
+[Download Drift Player](https://github.com/InstantAxtion/Drift/raw/refs/heads/downloads/DriftPlayer.apk) · [Download Drift with timers](https://github.com/InstantAxtion/Drift/raw/refs/heads/downloads/Drift.apk) · [All releases](https://github.com/InstantAxtion/Drift/releases)
 
-Drift is a small external video player for Android 8 and later. It runs independently of Stremio and TorBox. Sign in to GitHub with access to this private repository to download the APK.
+Both editions are external video players for Android 8 and later. Sign in to GitHub with access to this private repository to download an APK.
+
+- **Drift Player** has a mint play icon and includes screen-off audio, picture-in-picture, downloads, saved progress, playback during calls and manual updates. It omits the timer, alarms, check-ins and Discord notification listener.
+- **Drift** has a purple play icon and includes the repeating timer and check-ins alongside the same player.
+
+You can install both. Each has its own history, preferences and update connection. A timer already running in Drift keeps going until you stop it there.
 
 ## Play a video
 
 1. Open the APK on your phone and select **Install**. If Android prompts you, allow installation from the app you used to open this APK. You can turn that permission off after installing.
-2. In Stremio, select the external player option in playback settings, or use the external player button while watching. Choose **Drift** when Android asks. If a different player opens automatically, clear that app’s defaults in Android settings.
-3. Go Home for picture-in-picture on supported phones. You can also tap the small window icon in the player. To enable the Android permission, look under **Settings → Apps → Special app access → Picture-in-picture → Drift**.
+2. In Stremio, select the external player option in playback settings, or use the external player button while watching. Choose **Drift Player** for playback only or **Drift** for playback with timers. If a different player opens automatically, clear that app’s defaults in Android settings.
+3. Go Home for picture-in-picture on supported phones. You can also tap the small window icon in the player. To enable the Android permission, look under **Settings → Apps → Special app access → Picture-in-picture** and select your edition.
 4. Lock the phone to keep listening. Android media controls let you pause and resume. Back or the back arrow closes playback. If the stream comes from Stremio’s local server, leave Stremio running.
 
 To seek, drag sideways on the timeline. A tap or a swipe up toward the Android navigation controls leaves your position alone. The ten-second skip buttons still work.
@@ -31,7 +36,9 @@ For seekable videos with playable audio, Drift turns off the video track when th
 
 The live position updates every two seconds in a small private file. Drift saves a full bookmark on events such as pause, seek and close. Hidden timer controls stop refreshing while Android continues to deliver reminders and show the countdown.
 
-## Use the repeating timer
+## Use the repeating timer in Drift
+
+These timer and call alert settings apply to the purple Drift app only.
 
 - **Timer only** works on its own. Pick **Vibrate only** or **Ring + vibrate**, then tap **Start timer**.
 - **Player + timer** opens automatically from Stremio. Tap the video, then **Timer off** to choose a mode and turn it on. Leave it off for uninterrupted playback.
@@ -82,7 +89,7 @@ The timer follows elapsed time through screen lock. Android can delay delivery u
 
 ## Check for an update
 
-Open **Settings → App updates → Check for new update**. This button is the only way Drift checks GitHub. Drift 2.4 retires the background schedule from 2.3 and keeps your existing GitHub connection.
+Open **Settings → App updates → Check for new update**. Checks run only when requested. Each edition verifies its own download, package ID and signature. To add the other edition, use its download link above.
 
 If you haven't connected this phone to the private repository yet, follow these steps once.
 
@@ -98,7 +105,7 @@ When you request a check, Drift downloads any newer stable release and verifies 
 
 While a direct video is playing, tap the picture, then the download arrow. Confirm the name and tap **Download**. Drift requests the whole file from the beginning through Android Download Manager. Wi-Fi only is selected by default. Streaming while downloading can use extra bandwidth.
 
-Open **Drift → Downloads** to check progress or play completed videos. The files live in **Downloads/Drift**. **Open file** also works for videos saved from TorBox or another app. Only save videos you have permission to download.
+Open **Downloads** on the home screen to check progress or play completed videos. Each edition saves to its own folder, **Downloads/Drift Player** or **Downloads/Drift**. Use **Open file** to play a video saved by the other edition, TorBox or another app. Only save videos you have permission to download.
 
 A direct file URL must stay active until the transfer finishes. Live streams, HLS and DASH playlists, protected video, and links requiring additional authentication may be unavailable for download. Playback depends on device codec support. Keep private links confidential. The system download service receives the URL for each download you confirm.
 
@@ -111,7 +118,10 @@ Drift receives a link after Stremio finds a stream. It cannot load a blocked cat
 Use JDK 17 and the Android SDK for API 35 with Build Tools 35.0.0. Set ANDROID_HOME or create local.properties. Run the following from the project root.
 
 ```sh
-./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+./gradlew :app:testPlayerOnlyDebugUnitTest :app:lintPlayerOnlyDebug :app:assemblePlayerOnlyRelease
+./gradlew :app:testStandardDebugUnitTest :app:lintStandardDebug :app:assembleStandardRelease
 ```
 
-The unsigned APK is under app/build/outputs/apk/release. Sign releases with the original private Android signing key using apksigner. Keep that key and its password outside Git. Debug builds use a different signing key.
+Unsigned APKs are under `app/build/outputs/apk/<flavor>/release`. Sign both with the original private Android signing key using apksigner. Keep that key and its password outside Git. Debug builds use a different signing key.
+
+The `playerOnly` build uses `app.drift.player.solo` and ships as `DriftPlayer.apk`. The `standard` build keeps `app.drift.player` and ships as `Drift.apk`. Publish both packages and their matching `.sha256` files on the downloads branch. Include links pinned to that download commit in the GitHub release so existing installations can find the matching update.

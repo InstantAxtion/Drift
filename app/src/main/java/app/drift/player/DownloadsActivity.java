@@ -82,7 +82,7 @@ public final class DownloadsActivity extends Activity {
             empty.setGravity(Gravity.CENTER);
             u.pad(empty,22,43);
             empty.setBackground(u.surface(PANEL,22));
-            empty.addView(u.icon(DOWNLOAD,LILAC,40),u.lp(60,60));
+            empty.addView(u.icon(DOWNLOAD,ACCENT,40),u.lp(60,60));
             u.gap(empty,16);
             empty.addView(u.text("No downloads yet",21,WHITE,true),u.lp(WRAP,WRAP));
             u.gap(empty,12);
@@ -111,7 +111,7 @@ public final class DownloadsActivity extends Activity {
             };
             LinearLayout card=u.row();
             u.pad(card,17,19);
-            card.addView(u.icon(ready?"M6 4L20 12L6 20Z":DOWNLOAD,LILAC,24),u.lp(28,36));
+            card.addView(u.icon(ready?"M6 4L20 12L6 20Z":DOWNLOAD,ACCENT,24),u.lp(28,36));
             u.gap(card,14);
             LinearLayout copy=u.column();
             TextView name=u.text(e.title,16,WHITE,true);

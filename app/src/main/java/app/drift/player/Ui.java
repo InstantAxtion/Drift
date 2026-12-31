@@ -13,7 +13,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 final class Ui {
-    static final int BG=0xff0e0f17, PANEL=0xff1b1c28, LILAC=0xffc8b5ff, INK=0xff23193b,
+    static final int BG=0xff0e0f17, PANEL=0xff1b1c28, ACCENT=Edition.ACCENT, INK=0xff23193b,
             WHITE=0xfffaf9ff, MUTED=0xffadaec3, LINE=0xff30313f;
     static final int MATCH=-1, WRAP=-2;
     final Activity a;
@@ -79,9 +79,9 @@ final class Ui {
         TextView name=text(label,15,primary?INK:WHITE,true);
         if(primary) b.addView(name);
         if(primary) gap(b,8);
-        b.addView(icon(path,primary?INK:LILAC,20),lp(21,21));
+        b.addView(icon(path,primary?INK:ACCENT,20),lp(21,21));
         if(!primary) { gap(b,9); b.addView(name); }
-        action(b,primary?LILAC:PANEL,primary?30:16,listener);
+        action(b,primary?ACCENT:PANEL,primary?30:16,listener);
         b.setContentDescription(label);
         b.setAccessibilityDelegate(new View.AccessibilityDelegate() {
             @Override public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info) {
@@ -106,7 +106,7 @@ final class Ui {
                 float center=getHeight()/2f;
                 float mid=getWidth()/2f;
                 float radius=d(13);
-                paint.setColor(isChecked()?LILAC:0xff555466);
+                paint.setColor(isChecked()?ACCENT:0xff555466);
                 canvas.drawRoundRect(mid-d(22),center-radius,mid+d(22),center+radius,radius,radius,paint);
                 paint.setColor(isChecked()?INK:0xffe5e5ee);
                 boolean right=isChecked()!=(getLayoutDirection()==View.LAYOUT_DIRECTION_RTL);
@@ -144,6 +144,7 @@ final class Ui {
     }
     void toast(String text) { Toast.makeText(a,text,Toast.LENGTH_LONG).show(); }
 
+    static final String PLAY="M6 4L20 12L6 20Z";
     static final String GEAR="M10 2H14L15 4.5L17 5.6L19.5 5.3L21.5 8.7L20 10.8V13.2L21.5 15.3L19.5 18.7L17 18.4L15 19.5L14 22H10L9 19.5L7 18.4L4.5 18.7L2.5 15.3L4 13.2V10.8L2.5 8.7L4.5 5.3L7 5.6L9 4.5ZM15.5 12A3.5 3.5 0 1 1 8.5 12A3.5 3.5 0 1 1 15.5 12";
     static final String DOWNLOAD="M12 3V15M7 10L12 15L17 10M4 15V19Q4 21 6 21H18Q20 21 20 19V15";
     static final String FILE="M2 7V6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18ZM2 10H22";

@@ -14,7 +14,8 @@ import org.json.*;
 final class UpdateFeed {
     static final String API="https://api.github.com/repos/InstantAxtion/Drift/";
     static final int MAX_APK=64*1024*1024;
-    static final Pattern PIN=Pattern.compile("https://github\\.com/InstantAxtion/Drift/raw/([a-f0-9]{40})/Drift\\.apk\\)");
+    private static final String APK=BuildConfig.APK_NAME;
+    static final Pattern PIN=Pattern.compile("https://github\\.com/InstantAxtion/Drift/raw/([a-f0-9]{40})/"+Pattern.quote(APK)+"\\)");
     static final class AccessDenied extends IOException {}
     static final class Invalid extends IOException {}
     static final class Release {
@@ -57,10 +58,10 @@ final class UpdateFeed {
         return parse(text("releases/latest",false,256*1024),BuildConfig.VERSION_NAME);
     }
     String download(Release release,File file) throws IOException {
-        String line=text(release.path("Drift.apk.sha256"),true,256).trim();
-        if(!line.matches("[0-9a-f]{64} +Drift\\.apk"))throw new Invalid();
+        String line=text(release.path(APK+".sha256"),true,256).trim();
+        if(!line.matches("[0-9a-f]{64} +"+Pattern.quote(APK)))throw new Invalid();
         try(FileOutputStream output=new FileOutputStream(file)){
-            fetch(release.path("Drift.apk"),true,output,MAX_APK);
+            fetch(release.path(APK),true,output,MAX_APK);
         }
         return line.substring(0,64);
     }

@@ -11,8 +11,23 @@ android {
         applicationId 'app.drift.player'
         minSdk 26
         targetSdk 35
-        versionCode 11
-        versionName '2.9'
+        versionCode 12
+        versionName '2.10'
+    }
+
+    flavorDimensions 'edition'
+    productFlavors {
+        standard {
+            dimension 'edition'
+            resValue 'string', 'app_name', 'Drift'
+            buildConfigField 'String', 'APK_NAME', '"Drift.apk"'
+        }
+        playerOnly {
+            dimension 'edition'
+            applicationIdSuffix '.solo'
+            resValue 'string', 'app_name', 'Drift Player'
+            buildConfigField 'String', 'APK_NAME', '"DriftPlayer.apk"'
+        }
     }
 
     buildFeatures { buildConfig = true }

@@ -15,7 +15,6 @@ final class TimerControls {
     static final int NOTIFICATIONS=120;
     static final String TIMER="M9 2H15M12 6A8 8 0 1 0 12 22A8 8 0 1 0 12 6M12 10V14L15 16M18 7L20 5";
     static final String PAUSE="M8 5V19M16 5V19";
-    static final String PLAY="M6 4L20 12L6 20Z";
     static final String STOP="M5 5H19V19H5Z";
     final IntervalTimer timer;
     private final Ui u;

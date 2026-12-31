@@ -3,17 +3,14 @@ package app.drift.player;
 import android.app.Application;
 import android.content.*;
 import android.net.Uri;
-import android.os.Looper;
 import androidx.media3.common.*;
 import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences;
-import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.*;
 import org.junit.runner.RunWith;
 import org.robolectric.*;
 import org.robolectric.annotation.Config;
 import static org.junit.Assert.*;
-import static org.robolectric.Shadows.shadowOf;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk={33,35})
@@ -90,24 +87,5 @@ public class PowerTest {
         assertEquals(C.WAKE_MODE_NETWORK,PlaybackPower.wakeFor(source));
         assertEquals(C.WAKE_MODE_LOCAL,PlaybackPower.wakeFor(new Source(
                 Uri.parse("content://downloads/42"),"Saved","video/mp4",0)));
-    }
-
-    @Test public void hiddenClockStopsRenderingAndPicksUpElapsedTimeWhenShown(){
-        shadowOf(app.getSystemService(android.app.AlarmManager.class)).setCanScheduleExactAlarms(true);
-        IntervalTimer timer=new IntervalTimer(app);
-        timer.start();
-        AtomicInteger draws=new AtomicInteger();
-        TimerDisplay clock=new TimerDisplay(timer,draws::incrementAndGet);
-        clock.start();
-        clock.start();
-        assertEquals(1,draws.get());
-        clock.stop();
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(8));
-        assertEquals(1,draws.get());
-        clock.start();
-        assertEquals(2,draws.get());
-        assertEquals("04:00",IntervalTimer.clock(timer.remaining()));
-        clock.stop();
-        timer.stop();
     }
 }

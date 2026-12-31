@@ -3,14 +3,10 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <uses-permission android:name="android.permission.VIBRATE"/>
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <uses-feature android:name="android.software.picture_in_picture" android:required="false"/>
     <queries>
@@ -18,7 +14,7 @@
         <package android:name="com.stremio.stremio"/>
     </queries>
     <application
-        android:label="Drift"
+        android:label="@string/app_name"
         android:theme="@style/AppTheme"
         android:icon="@drawable/drift"
         android:usesCleartextTraffic="true"
@@ -36,14 +32,6 @@
         <activity android:name=".UpdatesActivity" android:exported="false" android:launchMode="singleTop"/>
         <receiver android:name=".InstallResult" android:exported="false">
             <intent-filter>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
-            </intent-filter>
-        </receiver>
-        <activity android:name=".TimerActivity" android:exported="false" android:launchMode="singleTop"/>
-        <receiver android:name=".TimerReceiver" android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.TIME_SET"/>
-                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
             </intent-filter>
         </receiver>
@@ -86,22 +74,6 @@
                 <data android:mimeType="video/*"/>
             </intent-filter>
         </activity>
-        <service android:name=".DiscordCalls" android:exported="false"
-                android:label="@string/discord_listener"
-                android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService"/>
-            </intent-filter>
-            <meta-data android:name="android.service.notification.default_filter_types"
-                android:value="ongoing"/>
-            <meta-data android:name="android.service.notification.disabled_filter_types"
-                android:value="conversations|alerting|silent"/>
-        </service>
-        <service android:name=".CountdownService" android:exported="false"
-                android:stopWithTask="false" android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-started repeating timer with a visible countdown and pause and stop controls independent of video playback"/>
-        </service>
         <service android:name=".PlaybackService" android:exported="false"
                 android:foregroundServiceType="mediaPlayback">
             <intent-filter>

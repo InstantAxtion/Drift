@@ -41,7 +41,7 @@ final class VideoDownload {
         if(drm||player.isCurrentMediaItemLive()||player.isCurrentMediaItemDynamic()
                 ||player.getCurrentManifest()!=null||VideoFiles.playlist(path==null?"":path,source.type)
                 ||VideoFiles.playlist("",container)) {
-            ui.info("Streaming only","Drift can save direct video files. Protected video, live streams and segmented playlists need a connection.");return;
+            ui.info("Streaming only","You can save direct video files. Protected video, live streams and segmented playlists need a connection.");return;
         }
         String last=source.uri.getLastPathSegment();
         String name=VideoFiles.filename(source.title,last==null?"":last,container);
@@ -59,19 +59,19 @@ final class VideoDownload {
         wifi.setText("Wi-Fi only");
         wifi.setTextColor(WHITE);
         form.addView(wifi,ui.lp(MATCH,54));
-        TextView note=ui.text("The full video will be saved in Downloads/Drift. Keep Stremio running if it supplies the stream.",14,MUTED,false);
+        TextView note=ui.text("The full video will be saved in Downloads/"+host.getString(R.string.app_name)+". Keep Stremio running if it supplies the stream.",14,MUTED,false);
         form.addView(note);
         ui.show(new AlertDialog.Builder(host).setTitle("Download video?").setView(form)
                 .setPositiveButton("Download",(dialog,which)->{
                     String filename=VideoFiles.filename(title.getText().toString()+ext,"","");
                     try {
                         pending=new DownloadManager.Request(source.uri)
-                            .setTitle(filename).setDescription("Drift • Offline video")
+                            .setTitle(filename).setDescription(host.getString(R.string.app_name)+" • Offline video")
                             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
                         String mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.substring(1).toLowerCase(Locale.ROOT));
                         pending.setMimeType(mime==null?"video/mp4":mime);
                         if(wifi.isChecked()) pending.setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI);
-                        pending.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,"Drift/"+filename);
+                        pending.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,host.getString(R.string.app_name)+"/"+filename);
                         if(Build.VERSION.SDK_INT<29&&host.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED){
                             host.requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},WRITE_REQUEST);
                         } else enqueue();
@@ -86,7 +86,7 @@ final class VideoDownload {
     private void enqueue() {
         try {
             host.getSystemService(DownloadManager.class).enqueue(pending);
-            ui.toast("Download queued. Check Downloads in Drift for progress.");
+            ui.toast("Download queued. Check Downloads for progress.");
         } catch(RuntimeException e){ ui.toast("Android couldn’t queue this link. Check Download Manager."); }
         finally { pending=null; }
     }

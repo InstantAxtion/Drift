@@ -1,0 +1,4 @@
+<resources>
+    <string name="discord_listener">Drift · Discord call alerts</string>
+    <string name="next_alert_in">Next alert in %1$s</string>
+</resources>

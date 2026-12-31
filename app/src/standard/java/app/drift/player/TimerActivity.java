@@ -26,7 +26,7 @@ public final class TimerActivity extends Activity {
         header.addView(u.tool("Back",BACK,v->finish()),u.lp(48,48));
         u.gap(header,6);
         header.addView(u.text("Timer",25,WHITE,true),u.grow());
-        TextView test=u.text("Test alert",15,LILAC,true);
+        TextView test=u.text("Test alert",15,ACCENT,true);
         test.setGravity(Gravity.CENTER);
         u.pad(test,16,0);
         u.action(test,PANEL,24,v->sendBroadcast(new Intent(this,TimerReceiver.class)
@@ -46,7 +46,7 @@ public final class TimerActivity extends Activity {
                 paint.setStrokeWidth(u.d(7));
                 paint.setColor(0xff38364e);
                 canvas.drawCircle(x,y,radius,paint);
-                paint.setColor(LILAC);
+                paint.setColor(ACCENT);
                 float sweep=360f*controls.timer.remaining()/IntervalTimer.PERIOD;
                 canvas.drawArc(x-radius,y-radius,x+radius,y+radius,-90,sweep,false,paint);
             }
@@ -54,14 +54,14 @@ public final class TimerActivity extends Activity {
         clock.addView(dial,new FrameLayout.LayoutParams(MATCH,MATCH));
         LinearLayout face=u.column();
         face.setGravity(Gravity.CENTER);
-        face.addView(u.icon(TimerControls.TIMER,LILAC,24),u.lp(28,28));
+        face.addView(u.icon(TimerControls.TIMER,ACCENT,24),u.lp(28,28));
         u.gap(face,5);
         time=u.text("12:00",46,WHITE,true);
         time.setGravity(Gravity.CENTER);
         time.setFontFeatureSettings("tnum");
         face.addView(time);
         u.gap(face,5);
-        state=u.text("Ready",14,LILAC,true);
+        state=u.text("Ready",14,ACCENT,true);
         state.setGravity(Gravity.CENTER);
         face.addView(state);
         clock.addView(face,new FrameLayout.LayoutParams(MATCH,MATCH));
@@ -89,7 +89,7 @@ public final class TimerActivity extends Activity {
         lastState=label;
         buttons.removeAllViews();
         buttons.addView(u.button(timer.running()?"Pause":timer.paused()?"Resume":"Start timer",
-                timer.running()?TimerControls.PAUSE:TimerControls.PLAY,true,v->controls.toggle()),u.grow());
+                timer.running()?TimerControls.PAUSE:PLAY,true,v->controls.toggle()),u.grow());
         if(timer.active()){
             u.gap(buttons,12);
             buttons.addView(u.button("Stop",TimerControls.STOP,false,v->controls.stop()),u.grow());

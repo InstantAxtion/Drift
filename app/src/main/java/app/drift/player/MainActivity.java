@@ -14,9 +14,7 @@ import static app.drift.player.Ui.*;
 
 public final class MainActivity extends Activity {
     private Ui u;
-    private TextView timerStatus;
-    private IntervalTimer timer;
-    private TimerDisplay timerDisplay;
+    private ScreenAddon addon;
     private WatchHistory history;
     private LinearLayout heroBody;
     private TextView elapsed;
@@ -24,13 +22,6 @@ public final class MainActivity extends Activity {
     private Source shown;
     private final Runnable refreshVideo=this::showVideo;
 
-    private void refreshTimer() {
-        if(timer.running()) {
-            timerStatus.setText(getString(R.string.next_alert_in,IntervalTimer.clock(timer.remaining())));
-        } else {
-            timerStatus.setText(timer.paused()?"Paused  ·  "+IntervalTimer.clock(timer.remaining()):"Every 12 minutes");
-        }
-    }
     private static final int OPEN_FILE=10;
 
     @Override protected void onCreate(Bundle state) {
@@ -43,7 +34,7 @@ public final class MainActivity extends Activity {
         mark.setImageResource(R.drawable.drift);
         top.addView(mark,u.lp(42,42));
         u.gap(top,10);
-        TextView name=u.text("Drift",29,WHITE,true);
+        TextView name=u.text(getString(R.string.app_name),29,WHITE,true);
         name.setLetterSpacing(-.035f);
         name.setTypeface(Typeface.DEFAULT_BOLD);
         top.addView(name,u.grow());
@@ -53,24 +44,7 @@ public final class MainActivity extends Activity {
         page.addView(top,u.lp(MATCH,58));
         u.gap(page,24);
         hero(page);
-        u.gap(page,16);
-        timer=new IntervalTimer(this);
-        timerDisplay=new TimerDisplay(timer,this::refreshTimer);
-        LinearLayout timerRow=u.row();
-        u.pad(timerRow,20,22);
-        ImageView timerIcon=u.icon(TimerControls.TIMER,LILAC,27);
-        timerIcon.setBackground(u.surface(0xff302943,24));
-        timerRow.addView(timerIcon,u.lp(48,48));
-        u.gap(timerRow,15);
-        LinearLayout timerTitle=u.column();
-        timerTitle.addView(u.text("Timer only",21,WHITE,true));
-        u.gap(timerTitle,4);
-        timerStatus=u.text("",14,MUTED,false);
-        timerTitle.addView(timerStatus);
-        timerRow.addView(timerTitle,u.grow());
-        timerRow.addView(u.icon(RIGHT,LILAC,20),u.lp(24,24));
-        u.action(timerRow,PANEL,22,v->startActivity(new Intent(this,TimerActivity.class)));
-        page.addView(timerRow,u.lp(MATCH,WRAP));
+        addon=Edition.home(u,page);
         u.gap(page,18);
         LinearLayout shortcuts=u.row();
         shortcut(shortcuts,"Downloads",DOWNLOAD,v->startActivity(new Intent(this,DownloadsActivity.class)));
@@ -83,7 +57,7 @@ public final class MainActivity extends Activity {
         LinearLayout item=u.column();
         item.setGravity(Gravity.CENTER);
         u.pad(item,1,10);
-        ImageView icon=u.icon(path,LILAC,23);
+        ImageView icon=u.icon(path,ACCENT,23);
         icon.setBackground(u.surface(PANEL,26));
         item.addView(icon,u.lp(52,52));
         u.gap(item,9);
@@ -96,14 +70,12 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStart(){
         super.onStart();
-        timer.ensureNotice();
-        timerDisplay.start();
+        addon.show();
         showVideo();
     }
     @Override protected void onStop(){
         heroBody.removeCallbacks(refreshVideo);
-        timerDisplay.stop();
-        timer.ensureNotice();
+        addon.hide();
         super.onStop();
     }
     private void hero(LinearLayout page) {
@@ -153,12 +125,12 @@ public final class MainActivity extends Activity {
         body.removeAllViews();
         body.setBackground(source==null?null:u.surface(0x720d0923,24));
         if(source!=null){
-            TextView label=u.text("CONTINUE WATCHING",12,LILAC,true);
+            TextView label=u.text("CONTINUE WATCHING",12,ACCENT,true);
             label.setLetterSpacing(.1f);
             body.addView(label);
             u.gap(body,9);
         }
-        TextView headline=u.text(source==null?"Player + timer":source.title,source==null?25:22,WHITE,true);
+        TextView headline=u.text(source==null?Edition.HEADLINE:source.title,source==null?25:22,WHITE,true);
         headline.setLetterSpacing(-.025f);
         headline.setTypeface(Typeface.DEFAULT_BOLD);
         headline.setMaxLines(2);
@@ -176,14 +148,14 @@ public final class MainActivity extends Activity {
         u.gap(body,8);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         progress.setMax(1000);
-        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(LILAC));
+        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x60ffffff));
         body.addView(progress,u.lp(MATCH,8));
         u.gap(body,14);
         boolean stack=getResources().getConfiguration().screenWidthDp<370
                 ||getResources().getConfiguration().fontScale>1.1f;
         LinearLayout buttons=stack?u.column():u.row();
-        buttons.addView(u.button("Resume",TimerControls.PLAY,true,v->resumeVideo()),u.lp(stack?MATCH:WRAP,WRAP));
+        buttons.addView(u.button("Resume",PLAY,true,v->resumeVideo()),u.lp(stack?MATCH:WRAP,WRAP));
         u.gap(buttons,10);
         buttons.addView(u.button("Open Stremio",OUT,false,v->launchStremio()),stack?u.lp(MATCH,WRAP):u.grow());
         body.addView(buttons,u.lp(MATCH,WRAP));
@@ -202,7 +174,7 @@ public final class MainActivity extends Activity {
             }
         }
         u.show(new AlertDialog.Builder(this).setTitle("Open Stremio")
-            .setMessage("Install Stremio for Android, then choose an external player in its playback settings. Start a video and select Drift.")
+            .setMessage("Install Stremio for Android, then choose an external player in its playback settings. Start a video and select "+getString(R.string.app_name)+".")
             .setPositiveButton("Get Stremio",(d,w)->{
                 try { startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.stremio.com/downloads"))); }
                 catch(ActivityNotFoundException ex){ u.toast("Visit stremio.com/downloads in your browser."); }
