@@ -58,7 +58,7 @@ public final class MainActivity extends Activity {
         item.setGravity(Gravity.CENTER);
         u.pad(item,1,10);
         ImageView icon=u.icon(path,ACCENT,23);
-        icon.setBackground(u.surface(PANEL,26));
+        icon.setBackground(u.surface(WAVE,26));
         item.addView(icon,u.lp(52,52));
         u.gap(item,9);
         TextView name=u.text(label,14,WHITE,true);
@@ -84,6 +84,17 @@ public final class MainActivity extends Activity {
             final Bitmap lake=BitmapFactory.decodeResource(getResources(),R.drawable.lake);
             final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
             final BitmapShader shader=new BitmapShader(lake,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);
+            // Apply the blue theme only to the home card. Keep the original lake
+            // artwork and let the video surface display the source colors unchanged.
+            final Paint shade=new Paint(Paint.ANTI_ALIAS_FLAG);
+            {
+                paint.setColorFilter(new ColorMatrixColorFilter(new float[]{
+                        1.12f, 0, -.18f, 0, -30,
+                        .73f, .35f, .12f, 0, -2,
+                        .30f, .28f, .83f, 0, 9,
+                        0, 0, 0, 1, 0
+                }));
+            }
             @Override protected void onSizeChanged(int w,int h,int oldw,int oldh) {
                 float scale=Math.max(w/(float)lake.getWidth(),h/(float)lake.getHeight());
                 Matrix matrix=new Matrix();
@@ -91,9 +102,14 @@ public final class MainActivity extends Activity {
                 matrix.postTranslate((w-lake.getWidth()*scale)*.66f,(h-lake.getHeight()*scale)*.5f);
                 shader.setLocalMatrix(matrix);
                 paint.setShader(shader);
+                shade.setShader(new LinearGradient(0,0,w,0,
+                        new int[]{0x9c092444,0x81092141,0x00092141},
+                        new float[]{0,.63f,.83f},Shader.TileMode.CLAMP));
             }
             @Override protected void onDraw(Canvas canvas) {
-                canvas.drawRoundRect(0,0,getWidth(),getHeight(),u.d(24),u.d(24),paint);
+                float radius=u.d(24);
+                canvas.drawRoundRect(0,0,getWidth(),getHeight(),radius,radius,paint);
+                canvas.drawRoundRect(0,0,getWidth(),getHeight(),radius,radius,shade);
             }
         };
         card.addView(art,new FrameLayout.LayoutParams(MATCH,MATCH));
@@ -123,7 +139,7 @@ public final class MainActivity extends Activity {
     private void buildHero(Source source){
         LinearLayout body=heroBody;
         body.removeAllViews();
-        body.setBackground(source==null?null:u.surface(0x720d0923,24));
+        body.setBackground(source==null?null:u.surface(0x95051831,24));
         if(source!=null){
             TextView label=u.text("CONTINUE WATCHING",12,ACCENT,true);
             label.setLetterSpacing(.1f);
@@ -131,6 +147,7 @@ public final class MainActivity extends Activity {
             u.gap(body,9);
         }
         TextView headline=u.text(source==null?Edition.HEADLINE:source.title,source==null?25:22,WHITE,true);
+        if(source==null)headline.setShadowLayer(u.d(3),0,u.d(1),0xc0071e38);
         headline.setLetterSpacing(-.025f);
         headline.setTypeface(Typeface.DEFAULT_BOLD);
         headline.setMaxLines(2);

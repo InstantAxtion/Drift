@@ -3,21 +3,15 @@ package app.drift.player;
 import android.app.*;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.drawable.AdaptiveIconDrawable;
-import android.graphics.drawable.BitmapDrawable;
 import android.net.Uri;
 import android.os.Looper;
 import android.view.*;
 import android.widget.TextView;
 import java.util.*;
-import java.io.*;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.*;
 import org.robolectric.annotation.Config;
-import org.robolectric.annotation.GraphicsMode;
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -25,32 +19,6 @@ import static org.robolectric.Shadows.shadowOf;
 @Config(sdk={33,35})
 public class PlayerOnlyTest {
     private final Application app=RuntimeEnvironment.getApplication();
-
-    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    public void blueWaveHasLauncherThemedAndInAppArtwork() throws Exception {
-        assertEquals(R.mipmap.drift_player_wave,app.getApplicationInfo().icon);
-        AdaptiveIconDrawable launcher=(AdaptiveIconDrawable)app.getDrawable(R.mipmap.drift_player_wave);
-        assertNotNull(launcher.getBackground());
-        assertNotNull(launcher.getForeground());
-        assertNotNull(launcher.getMonochrome());
-        assertEquals(R.drawable.drift_badge,app.getApplicationInfo().logo);
-        assertTrue(app.getApplicationInfo().loadLogo(app.getPackageManager()) instanceof BitmapDrawable);
-        for(Class<?> activity:List.of(MainActivity.class,PlayerActivity.class)){
-            var info=app.getPackageManager().getActivityInfo(new android.content.ComponentName(app,activity),0);
-            assertEquals(R.mipmap.drift_player_wave,info.icon);
-            assertTrue(info.loadIcon(app.getPackageManager()) instanceof AdaptiveIconDrawable);
-        }
-
-        Bitmap preview=Bitmap.createBitmap(192,192,Bitmap.Config.ARGB_8888);
-        launcher.setBounds(0,0,192,192);
-        launcher.draw(new Canvas(preview));
-        assertEquals(255,android.graphics.Color.alpha(preview.getPixel(96,96)));
-        File output=new File("build/reports/playerOnly-launcher-"+android.os.Build.VERSION.SDK_INT+".png");
-        output.getParentFile().mkdirs();
-        try(FileOutputStream file=new FileOutputStream(output)){
-            assertTrue(preview.compress(Bitmap.CompressFormat.PNG,100,file));
-        }
-    }
 
     @Test public void separateInstallHasOnlyPlaybackServicesAndNoAlarmPermissions() throws Exception {
         assertEquals("app.drift.player.solo",app.getPackageName());

@@ -13,8 +13,9 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 final class Ui {
-    static final int BG=0xff0e0f17, PANEL=0xff1b1c28, ACCENT=Edition.ACCENT, INK=0xff23193b,
-            WHITE=0xfffaf9ff, MUTED=0xffadaec3, LINE=0xff30313f;
+    // Common to both editions. The wave and highlight come from the launcher artwork.
+    static final int BG=0xff081a31, PANEL=0xff102d50, WAVE=0xff133566, ACCENT=0xff69d1fe,
+            INK=0xff071e38, WHITE=Color.WHITE, MUTED=0xffb1c9e2, LINE=0xff305479;
     static final int MATCH=-1, WRAP=-2;
     final Activity a;
     Ui(Activity activity) { a=activity; }
@@ -50,7 +51,7 @@ final class Ui {
         return b;
     }
     void action(View v, int color,int radius,View.OnClickListener click) {
-        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44aaa0eb),surface(color,radius),surface(WHITE,radius)));
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf(a.getColor(R.color.ripple)),surface(color,radius),surface(WHITE,radius)));
         v.setOnClickListener(click);
         v.setFocusable(true);
     }
@@ -106,9 +107,9 @@ final class Ui {
                 float center=getHeight()/2f;
                 float mid=getWidth()/2f;
                 float radius=d(13);
-                paint.setColor(isChecked()?ACCENT:0xff555466);
+                paint.setColor(isChecked()?ACCENT:0xff4a6b8a);
                 canvas.drawRoundRect(mid-d(22),center-radius,mid+d(22),center+radius,radius,radius,paint);
-                paint.setColor(isChecked()?INK:0xffe5e5ee);
+                paint.setColor(isChecked()?INK:0xffe1f0ff);
                 boolean right=isChecked()!=(getLayoutDirection()==View.LAYOUT_DIRECTION_RTL);
                 canvas.drawCircle(mid+(right?1:-1)*d(9),center,d(10),paint);
             }
@@ -135,7 +136,7 @@ final class Ui {
     }
     AlertDialog show(AlertDialog.Builder builder) {
         AlertDialog dialog=builder.create();
-        dialog.getWindow().setBackgroundDrawable(new InsetDrawable(surface(0xff222231,24),d(16)));
+        dialog.getWindow().setBackgroundDrawable(new InsetDrawable(surface(PANEL,24),d(16)));
         dialog.show();
         return dialog;
     }

@@ -2,10 +2,10 @@
 
 [Download Drift Player](https://github.com/InstantAxtion/Drift/raw/refs/heads/downloads/DriftPlayer.apk) · [Download Drift with timers](https://github.com/InstantAxtion/Drift/raw/refs/heads/downloads/Drift.apk) · [All releases](https://github.com/InstantAxtion/Drift/releases)
 
-Both editions are external video players for Android 8 and later. Sign in to GitHub with access to this private repository to download an APK.
+Both editions are external video players for Android 8 and later. They share the same blue wave and white play icon, navy screens and sky-blue controls. Choose the edition by name in Stremio. Sign in to GitHub with access to this private repository to download an APK.
 
-- **Drift Player** has a blue wave and white play icon and includes screen-off audio, picture-in-picture, downloads, saved progress, playback during calls and manual updates. It omits the timer, alarms, check-ins and Discord notification listener.
-- **Drift** has a purple play icon and includes the repeating timer and check-ins alongside the same player.
+- **Drift Player** includes screen-off audio, picture-in-picture, downloads, saved progress, playback during calls and manual updates. It omits the timer, alarms, check-ins and Discord notification listener.
+- **Drift** includes the repeating timer and check-ins alongside the same player.
 
 You can install both. Each has its own history, preferences and update connection. A timer already running in Drift keeps going until you stop it there.
 
@@ -56,7 +56,7 @@ The live position updates every two seconds in a small private file. Drift saves
 
 ## Use the repeating timer in Drift
 
-These timer and call alert settings apply to the purple Drift app only.
+These timer and call alert settings apply only to **Drift**, the edition with timers.
 
 - **Timer only** works on its own. Pick **Vibrate only** or **Ring + vibrate**, then tap **Start timer**.
 - **Player + timer** opens automatically from Stremio. Tap the video, then **Timer off** to choose a mode and turn it on. Leave it off for uninterrupted playback.

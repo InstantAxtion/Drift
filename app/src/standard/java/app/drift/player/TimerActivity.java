@@ -44,7 +44,7 @@ public final class TimerActivity extends Activity {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeCap(Paint.Cap.ROUND);
                 paint.setStrokeWidth(u.d(7));
-                paint.setColor(0xff38364e);
+                paint.setColor(LINE);
                 canvas.drawCircle(x,y,radius,paint);
                 paint.setColor(ACCENT);
                 float sweep=360f*controls.timer.remaining()/IntervalTimer.PERIOD;

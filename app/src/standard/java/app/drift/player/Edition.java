@@ -6,7 +6,6 @@ import static app.drift.player.Ui.*;
 
 /** Timer and check-in controls are compiled into the standard edition only. */
 final class Edition {
-    static final int ACCENT=0xffc8b5ff;
     static final String HEADLINE="Player + timer";
     static final String HELP="Tap Timer off in the player to start a repeating 12-minute alert. You can also start it from Timer only and stop it in notifications.\n\n";
 
@@ -16,7 +15,7 @@ final class Edition {
         LinearLayout timerRow=u.row();
         u.pad(timerRow,20,22);
         ImageView timerIcon=u.icon(TimerControls.TIMER,ACCENT,27);
-        timerIcon.setBackground(u.surface(0xff302943,24));
+        timerIcon.setBackground(u.surface(WAVE,24));
         timerRow.addView(timerIcon,u.lp(48,48));
         u.gap(timerRow,15);
         LinearLayout timerTitle=u.column();
@@ -47,7 +46,7 @@ final class Edition {
         u.gap(timerButton,6);
         TextView timerLabel=u.text("Timer off",13,WHITE,true);
         timerButton.addView(timerLabel);
-        u.action(timerButton,0xd52d293f,25,v->timerControls.showPlayerOptions());
+        u.action(timerButton,0xe6102d50,25,v->timerControls.showPlayerOptions());
         toolbar.addView(timerButton,u.lp(WRAP,44));
         IntervalTimer timer=timerControls.timer;
         TimerDisplay display=new TimerDisplay(timer,()->timerLabel.setText(
