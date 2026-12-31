@@ -30,21 +30,33 @@ Drift Player starts work after Stremio hands over the stream. If a connection st
 
 ## Watched episodes in Stremio
 
-Start the episode **from Stremio** and choose either edition as the external player. When a video finishes, Drift Player closes the player and sends Stremio a completion result. This also works if the player is in picture-in-picture or the screen is off and playback is still running. Stremio may process the result when you return to it.
+Start the episode **from Stremio** and choose either edition as the external player. When playback ends, Drift Player closes the player and returns a result to Stremio. If TorBox autoplay continues into more episodes, Drift keeps the result for the first episode until you exit the player or the queue ends. This also works if the player is in picture-in-picture or the screen is off and playback is still running. Stremio may process the result when you return to it.
 
 To skip the credits, use the player's **Back** arrow or Android Back after reaching 90% of a video with a known duration. Drift Player reports completion on exit. Reaching 90% by itself never interrupts the video. Stremio controls the watched checkmark and stream selection.
 
 An earlier exit saves your place in Drift Player. The player ordinarily sends the position and duration to the caller as well. Stremio for Android 2.3.2 can mistake a partial result for a watched episode. When the player identifies that version it keeps partial progress locally instead. Start the same episode from Stremio again to resume and report completion.
 
-The result belongs to the original Android playback request. Opening a downloaded file, pasting a link or starting a separate session from Drift Player cannot update Stremio on its own. Force-closing either app can break the connection. Drift Player needs no Stremio login or library access.
+Android can return only one result per playback request. Later episodes in a TorBox queue keep their own local progress and may need to be marked watched manually in Stremio. Opening a downloaded file, pasting a link or starting a separate session from Drift Player cannot update Stremio on its own. Force-closing either app can break the connection. Drift Player needs no Stremio login or library access.
 
 ## Next episode
 
-**Settings → Playback → Next episode** is on by default in both editions. When a recognized episode from Stremio finishes with the player on screen, Drift Player returns the watched result and opens the next episode’s stream list in Stremio. Stremio sends the external player one video at a time, so you may still need to pick a stream. Tap the video and choose **Next episode** to skip credits when a match is available. Back and Close always exit.
+**Settings → Playback → Next episode** is on by default in both editions. Turn it off to stop automatic transitions and next-episode lookups. Back and Close always exit.
 
-Drift Player looks for season and episode numbers in names like `North Shore S01E04.mkv` or `North Shore 1x04`, including the filename a streaming server returns. It can also recognize a Stremio episode ID. It looks up the show name or IMDb ID using Stremio’s public Cinemeta catalog. It sends no stream links, credentials or playback positions to Cinemeta. Turning off Next episode disables these lookups. Movies, ambiguous titles, missing or unaired episodes and unavailable metadata leave the usual exit behavior in place.
+### Hands-free playback with TorBox
 
-When the screen is locked, the app is in the background or the video is in picture-in-picture, playback completion still returns to Stremio without opening another app over what you’re doing.
+1. In the edition you use, open **Settings → TorBox autoplay → Connect TorBox**. Approve on TorBox’s website in your browser, then return to Drift. If prompted, enter the six-digit code within ten minutes. Each edition connects separately.
+2. Leave **Screen-off playback** and **Next episode** enabled. In Stremio, choose a TorBox stream. A season pack containing the episodes you want works best.
+3. **TorBox · Next episode** in the playback controls means the next file is queued. You can tap it to skip credits or let the episode finish. Drift keeps playing in the same media session, including in picture-in-picture and with the screen locked. The timer in Drift Player Timer keeps its schedule.
+
+Drift recognizes TorBox links and matching Torrentio releases. It looks for the next numbered video in the same pack, even if TorBox lists the files out of order. Separate files already in your TorBox library must match the series, year, quality and release details. Drift checks up to 200 library entries when searching. It requires catalog confirmation to move to a new season. Missing files, unrecognized names, ambiguous matches and unavailable links can prevent autoplay. A single episode in TorBox does not give Drift access to the rest of the season.
+
+TorBox provides an account token after you approve. Drift encrypts it using Android Keystore and uses it only with TorBox’s API to read the library and request temporary playback links. Drift never adds, deletes or changes your TorBox downloads. The next file is streamed and can use mobile data. **Disconnect TorBox** removes local access and unqueues the following episode. You can reconnect if your authorization expires.
+
+### Stremio and downloads
+
+Without a queued TorBox file, Drift can open the next episode’s stream list in Stremio when the player is on screen. Stremio may ask you to pick a stream. Drift won't launch another app while your phone is locked, while the player is in the background or from picture-in-picture.
+
+Drift looks for season and episode numbers in names like `North Shore S01E04.mkv` or `North Shore 1x04`, including the filename a streaming server returns. It can also recognize a Stremio episode ID. For Stremio links and season changes it looks up the show name or IMDb ID using Stremio’s public Cinemeta catalog. It sends no stream links, credentials or playback positions to Cinemeta.
 
 For offline playback, open an episode from **Downloads**. If the same edition has downloaded the following episode of that season, Drift Player plays it directly. Keep series, season and episode numbers in the filenames. No catalog lookup is needed for downloads.
 

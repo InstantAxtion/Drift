@@ -28,6 +28,7 @@ final class Source {
         return uri.getHost()!=null&&!uri.getHost().isEmpty()&&uri.getUserInfo()==null
                 &&!uri.toString().matches("(?s).*[\\p{Cntrl} ].*");
     }
+    static boolean network(Uri uri){return web(uri)||TorBoxFile.internal(uri);}
     static Intent open(Context context,Uri uri,String title) {
         return new Intent(context,PlayerActivity.class).setAction(Intent.ACTION_VIEW)
                 .setDataAndType(uri,"video/*").putExtra("title",title);

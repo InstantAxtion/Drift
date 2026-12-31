@@ -93,6 +93,31 @@ public class ChangesTest {
         }
     }
 
+    @Test @Config(sdk=33) @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void torBoxSetupIsOptionalAndDisconnectLeavesPlaybackSettingsAlone() throws Exception {
+        try(var settings=Robolectric.buildActivity(SettingsActivity.class).setup()){
+            tap(settings.get(),"TorBox autoplay");
+            Intent open=shadowOf(settings.get()).getNextStartedActivity();
+            assertEquals(TorBoxActivity.class.getName(),open.getComponent().getClassName());
+            try(var page=Robolectric.buildActivity(TorBoxActivity.class,open).setup()){
+                assertFalse(TorBoxApi.connected(app));
+                assertNull(shadowOf(page.get()).getNextStartedActivity());
+                find(page.get(),"Connect TorBox");
+                render(page.get(),"torbox",780,1680);
+                render(page.get(),"torbox-small",640,1200);
+            }
+            Settings.preferences(app).edit().putString(TorBoxApi.ACCESS,"mock-ciphertext").apply();
+            try(var page=Robolectric.buildActivity(TorBoxActivity.class,open).setup()){
+                find(page.get(),"TorBox connected");
+                tap(page.get(),"Disconnect TorBox");
+                assertFalse(TorBoxApi.connected(app));
+                assertTrue(Settings.enabled(app,Settings.NEXT));
+                assertTrue(Settings.enabled(app,Settings.BACKGROUND));
+                assertFalse(Updates.busy());
+            }
+        }
+    }
+
     private void render(Activity activity,String name,int width,int height) throws Exception {
         View root=activity.getWindow().getDecorView();
         root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),

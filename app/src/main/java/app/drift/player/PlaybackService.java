@@ -9,6 +9,8 @@ import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
+import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.SeekParameters;
@@ -24,6 +26,8 @@ public final class PlaybackService extends MediaSessionService {
     private MediaSession session;
     private ExoPlayer player;
     private final EpisodeFileHint filenames=new EpisodeFileHint();
+    private TorBoxLinks links;
+    private TorBoxQueue queue;
     private WatchHistory history;
     private final Handler main=new Handler(Looper.getMainLooper());
     private MediaItem tracked;
@@ -42,14 +46,19 @@ public final class PlaybackService extends MediaSessionService {
     };
     private final SharedPreferences.OnSharedPreferenceChangeListener listener=(prefs,key)->{
         if(Settings.MIX.equals(key)) applyAudioPolicy();
+        if(Settings.NEXT.equals(key)||TorBoxApi.ACCESS.equals(key))queue.settingsChanged();
     };
 
     @Override public void onCreate() {
         super.onCreate();
         history=new WatchHistory(this);
+        TorBoxApi api=new TorBoxApi();
+        TorBoxLibrary library=new TorBoxLibrary(api,Cinemeta::fetch);
+        links=new TorBoxLinks(getApplicationContext(),api);
+        DefaultDataSource.Factory streams=new DefaultDataSource.Factory(this).setTransferListener(filenames);
         player=new ExoPlayer.Builder(this,new DefaultRenderersFactory(this).setEnableDecoderFallback(true))
                 .setMediaSourceFactory(new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
-                        new androidx.media3.datasource.DefaultDataSource.Factory(this).setTransferListener(filenames)))
+                        new ResolvingDataSource.Factory(streams,links)))
                 .setLoadControl(StreamBuffer.create(this))
                 .setSeekParameters(SeekParameters.EXACT)
                 .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -57,6 +66,7 @@ public final class PlaybackService extends MediaSessionService {
                 .setSeekBackIncrementMs(10000)
                 .setSeekForwardIncrementMs(10000)
                 .build();
+        queue=new TorBoxQueue(this,player,history,filenames,links,hint->library.next(hint,TorBoxApi.access(this)));
         player.addListener(progress);
         power=new PlaybackPower(this,player,visiblePlayers>0);
         applyAudioPolicy();
@@ -79,6 +89,16 @@ public final class PlaybackService extends MediaSessionService {
         active=this;
     }
     static boolean hasVideo(){return active!=null&&active.player.getCurrentMediaItem()!=null;}
+    static Intent originalResult(String id,String key){
+        return active==null?null:active.queue.result(id,key);
+    }
+    static void resumeFile(Source source){
+        if(active!=null&&TorBoxFile.saved(source)!=null)active.links.resume(source);
+    }
+    static Source download(Source source){
+        if(source==null||!TorBoxFile.internal(source.uri))return source;
+        return active==null?null:active.links.download(source);
+    }
     static String filename(Source source){
         return active==null?null:active.filenames.forUri(source.uri);
     }
@@ -142,6 +162,7 @@ public final class PlaybackService extends MediaSessionService {
         save(false);
         main.removeCallbacks(tick);
         player.removeListener(progress);
+        queue.release();
         power.release(this);
         if(active==this)active=null;
         Settings.preferences(this).unregisterOnSharedPreferenceChangeListener(listener);

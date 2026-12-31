@@ -218,6 +218,43 @@ public class ResumePlaybackTest {
             assertEquals(123_456L,history.last().source.position);
         }
     }
+
+    @Test public void followingQueueWhileStoppedKeepsFirstResultAndLatestResume(){
+        Settings.preferences(app).edit().putString(TorBoxApi.ACCESS,"test-only").apply();
+        Intent open=episode("four",0).putExtra("return_result",true);
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,open).setup()){
+            idle();
+            String root=player.getCurrentMediaItem().mediaId;
+            screen.pause().stop();
+            player.stop();
+            player.seekTo(40_000);
+            for(int n=5;n<=6;n++){
+                String name="North.Shore.S01E0"+n+".mkv";
+                Source file=new TorBoxFile(4,n,name,Episode.parse(name)).source();
+                player.addMediaItem(file.item(root+"|"+n));
+                player.seekToNextMediaItem();
+                idle();
+                assertEquals(1,player.getMediaItemCount());
+                assertEquals(name,player.getCurrentMediaItem().mediaMetadata.title);
+                assertFalse(screen.get().isFinishing());
+                assertNull(shadowOf(screen.get()).getNextStartedActivity());
+                player.seekTo(n*10_000);
+                idle();
+            }
+            screen.restart().start().resume().visible();
+            idle();
+            assertEquals(root+"|6",player.getCurrentMediaItem().mediaId);
+            screen.get().onBackPressed();
+            idle();
+            Intent result=shadowOf(screen.get()).getResultIntent();
+            assertNotNull(result);
+            assertEquals("user",result.getStringExtra("end_by"));
+            assertEquals(40_000,result.getLongExtra("extra_position",-1));
+            assertEquals(60_000,history.last().source.position);
+            assertEquals(6,TorBoxFile.saved(history.last().source).file());
+            assertEquals(0,player.getMediaItemCount());
+        }
+    }
     @Test public void replacedItemCannotCompleteOrStopAnotherEpisode(){
         TestPlayback playback=withEndSignal();
         try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0).putExtra("return_result",true)).setup()){

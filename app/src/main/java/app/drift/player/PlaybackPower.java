@@ -52,7 +52,7 @@ final class PlaybackPower extends BroadcastReceiver implements Player.Listener {
                 Player.EVENT_TIMELINE_CHANGED))refresh();
     }
     static int wakeFor(Source source){
-        return source!=null&&Source.web(source.uri)?C.WAKE_MODE_NETWORK:C.WAKE_MODE_LOCAL;
+        return source!=null&&Source.network(source.uri)?C.WAKE_MODE_NETWORK:C.WAKE_MODE_LOCAL;
     }
     static boolean canSkipPicture(boolean visible,boolean interactive,boolean audio,
                                   boolean seekable,boolean live){

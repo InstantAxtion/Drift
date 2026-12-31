@@ -27,6 +27,7 @@ import static app.drift.player.Ui.*;
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public final class PlayerActivity extends Activity {
     static final String RESUME=BuildConfig.APPLICATION_ID+".RESUME";
+    static final String SAVED_FILE=BuildConfig.APPLICATION_ID+".SAVED_FILE";
     private Ui u;
     private PlayerView video;
     private LinearLayout toolbar,error;
@@ -40,6 +41,7 @@ public final class PlayerActivity extends Activity {
     private MediaController controller;
     private boolean started,canPip,closed,opening;
     private String resultKey;
+    private Intent firstResult;
     private String itemId;
     private static final ExecutorService episodeWorker=Executors.newSingleThreadExecutor();
     private Future<?> lookup;
@@ -49,15 +51,20 @@ public final class PlayerActivity extends Activity {
 
     private final Player.Listener listener=new Player.Listener() {
         @Override public void onEvents(Player player,Player.Events events) {
+            if(!closed&&events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION))follow(player.getCurrentMediaItem());
             sync();
-            if(events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED,Player.EVENT_TIMELINE_CHANGED))findNext();
+            if(events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED,Player.EVENT_TIMELINE_CHANGED,
+                    Player.EVENT_MEDIA_ITEM_TRANSITION)){
+                findNext();
+                updateControlVisibility();
+            }
             if(events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED))checkCompletion();
         }
         @Override public void onPlayerError(PlaybackException e) {
             clearNext();
             String message=switch(e.errorCode) {
                 case PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ->
-                        source!=null&&Source.web(source.uri)
+                        source!=null&&Source.network(source.uri)
                                 ?"This link may have expired. Choose the same episode in Stremio to get a fresh link."
                                 :"The file is missing or access expired. Open it again from the file picker.";
                 case PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
@@ -67,6 +74,8 @@ public final class PlayerActivity extends Activity {
                         "This device can’t decode this video. Try a different format or stream.";
                 default -> "Try another stream or a fresh direct video link.";
             };
+            if(source!=null&&TorBoxFile.internal(source.uri)&&e.errorCode>=2000&&e.errorCode<3000)
+                message="Check your connection and retry. If TorBox access expired, reconnect in Settings or choose the episode in Stremio.";
             long saved=source==null?0:history.restore(source.at(0)).position;
             if(saved>0)message+="\n\nSaved at "+WatchHistory.time(saved)+".";
             problem(message);
@@ -100,7 +109,23 @@ public final class PlayerActivity extends Activity {
     }
     private boolean readIntent(Intent intent,Bundle state) {
         if(RESUME.equals(intent.getAction())) {opening=false;return true;}
-        try { source=Source.read(this,intent); } catch(RuntimeException invalid) {source=null;}
+        String ref=state==null?null:state.getString("torBoxRef");
+        if(ref!=null||SAVED_FILE.equals(intent.getAction())){
+            if(ref==null)ref=intent.getStringExtra("ref");
+            Player session=PlaybackService.currentPlayer();
+            if(state!=null&&session!=null&&TorBoxQueue.follows(state.getString("itemId"),session.getCurrentMediaItem()))
+                ref=session.getCurrentMediaItem().requestMetadata.mediaUri.toString();
+            WatchHistory.Entry entry=PlaybackService.current();
+            if(entry==null||!entry.source.uri.toString().equals(ref))entry=history.last();
+            if(entry==null||TorBoxFile.saved(entry.source)==null||!entry.source.uri.toString().equals(ref)
+                    ||!TorBoxApi.connected(this)&&!PlaybackService.hasVideo()){
+                u.toast("Reconnect TorBox in Settings or open this episode in Stremio.");
+                finish();return false;
+            }
+            source=entry.source;
+        } else {
+            try { source=Source.read(this,intent); } catch(RuntimeException invalid) {source=null;}
+        }
         if(source==null) {
             u.toast("Open a video file or share a direct HTTP or HTTPS video link.");
             finish();return false;
@@ -109,6 +134,8 @@ public final class PlayerActivity extends Activity {
         if(state!=null) {
             resultKey=state.getString("resultKey");
             itemId=state.getString("itemId");
+            firstResult=state.getParcelable("firstResult");
+            if(firstResult!=null)setResult(RESULT_OK,firstResult);
             source=source.at(state.getLong("position",source.position));
         }
         // Android associates the result with the original launch. A singleTop
@@ -130,6 +157,7 @@ public final class PlayerActivity extends Activity {
     private void attach() {
         if(started)video.setPlayer(controller);
         MediaItem current=controller.getCurrentMediaItem();
+        follow(current);
         if(opening&&source!=null&&(current==null||!current.mediaId.equals(itemId))) {
             error.setVisibility(View.GONE);
             updateControlVisibility();
@@ -146,6 +174,7 @@ public final class PlayerActivity extends Activity {
                 if(Edition.canResume())controller.play();
             } else {
                 source=history.restore(source);
+                PlaybackService.resumeFile(source);
                 controller.setMediaItem(source.item(itemId),source.position);
                 controller.prepare();
                 controller.play();
@@ -160,11 +189,36 @@ public final class PlayerActivity extends Activity {
         }
         opening=false;
         if(source!=null) title.setText(source.title);
-        download.setVisibility(source!=null&&Source.web(source.uri)?View.VISIBLE:View.GONE);
+        download.setVisibility(source!=null&&Source.network(source.uri)?View.VISIBLE:View.GONE);
         if(controller.getPlayerError()!=null) listener.onPlayerError(controller.getPlayerError());
         sync();
         findNext();
+        updateControlVisibility();
         checkCompletion();
+    }
+
+    private void follow(MediaItem current){
+        if(!TorBoxQueue.follows(itemId,current))return;
+        Source nextSource=Source.from(current);
+        if(TorBoxFile.saved(nextSource)==null)return;
+        rememberResult();
+        clearNext();
+        itemId=current.mediaId;
+        source=nextSource;
+        opening=false;
+        title.setText(source.title);
+        download.setVisibility(View.VISIBLE);
+        error.setVisibility(View.GONE);
+        updateControlVisibility();
+    }
+    private void rememberResult(){
+        if(firstResult==null&&resultKey!=null){
+            Intent result=PlaybackService.originalResult(itemId,resultKey);
+            if(result!=null&&PlaybackResult.canDeliver(this,getCallingPackage(),result)){
+                firstResult=result;
+                setResult(RESULT_OK,result);
+            }
+        }
     }
 
     private void buildPlayer() {
@@ -195,7 +249,11 @@ public final class PlayerActivity extends Activity {
         title.setSingleLine();
         toolbar.addView(title,u.grow());
         addon=Edition.player(u,toolbar);
-        download=u.tool("Download video",DOWNLOAD,v->downloads.confirm(source,controller));
+        download=u.tool("Download video",DOWNLOAD,v->{
+            Source file=PlaybackService.download(source);
+            if(file!=null)downloads.confirm(file,controller);
+            else u.toast("Wait for the episode to start, then try again.");
+        });
         download.setVisibility(View.GONE);
         toolbar.addView(download,u.lp(48,48));
         if(canPip) toolbar.addView(u.tool("Picture-in-picture",PIP,v->floatVideo(true)),u.lp(48,48));
@@ -311,7 +369,13 @@ public final class PlayerActivity extends Activity {
         boolean visible=started&&!isInPictureInPictureMode()&&toolbar.getVisibility()==View.VISIBLE
                 &&error.getVisibility()!=View.VISIBLE;
         addon.controlsVisible(visible);
-        nextButton.setVisibility(visible&&next!=null?View.VISIBLE:View.GONE);
+        TorBoxFile queued=queued();
+        Episode target=queued!=null?queued.episode():next==null?null:next.episode();
+        if(target!=null){
+            String label=getString(R.string.next_episode,target.season(),target.number());
+            nextButton.setText(queued==null?label:"TorBox · "+label);
+        }
+        nextButton.setVisibility(visible&&target!=null&&Settings.enabled(this,Settings.NEXT)?View.VISIBLE:View.GONE);
     }
     @Override protected void onStart() {
         super.onStart();
@@ -347,6 +411,8 @@ public final class PlayerActivity extends Activity {
         super.onSaveInstanceState(out);
         out.putString("resultKey",resultKey);
         out.putString("itemId",itemId);
+        if(firstResult!=null)out.putParcelable("firstResult",firstResult);
+        if(source!=null&&TorBoxFile.internal(source.uri))out.putString("torBoxRef",source.uri.toString());
         if(controller!=null) out.putLong("position",controller.getCurrentPosition());
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results) {
@@ -361,6 +427,16 @@ public final class PlayerActivity extends Activity {
     private boolean returningEpisode() {
         return resultKey!=null&&source!=null&&resultKey.equals(WatchHistory.key(source));
     }
+    private boolean continuing(){
+        return resultKey!=null&&itemId!=null&&itemId.contains("|")&&source!=null&&TorBoxFile.internal(source.uri);
+    }
+    private TorBoxFile queued(){
+        if(closed||!owns(controller)||!TorBoxApi.connected(this))return null;
+        int index=controller.getCurrentMediaItemIndex()+1;
+        if(index>=controller.getMediaItemCount())return null;
+        MediaItem item=controller.getMediaItemAt(index);
+        return TorBoxQueue.follows(itemId,item)?TorBoxFile.saved(Source.from(item)):null;
+    }
     private void clearNext(){
         if(lookup!=null)lookup.cancel(true);
         lookup=null;
@@ -373,7 +449,7 @@ public final class PlayerActivity extends Activity {
                 ||controller.isCurrentMediaItemDynamic()||!Settings.enabled(this,Settings.NEXT))return;
         String caller=getCallingPackage();
         boolean local=NextEpisode.download(source.uri)&&resultKey==null;
-        if(!local&&(!NextEpisode.stremio(caller)||!returningEpisode()||!Source.web(source.uri)))return;
+        if(!local&&(!NextEpisode.stremio(caller)||!(returningEpisode()||continuing())||!Source.network(source.uri)))return;
         Source current=source;
         Episode episode=Episode.identify(current,PlaybackService.filename(current));
         if(episode==null)return;
@@ -389,15 +465,20 @@ public final class PlayerActivity extends Activity {
         if(isDestroyed()||closed||!expected.equals(itemId)||!owns(controller)
                 ||!Settings.enabled(this,Settings.NEXT))return;
         next=found;
-        nextButton.setText(getString(R.string.next_episode,found.episode().season(),found.episode().number()));
         updateControlVisibility();
     }
     private boolean advance(){
-        if(next==null||closed||opening||!owns(controller)||!Settings.enabled(this,Settings.NEXT)
+        if(closed||opening||!owns(controller)||!Settings.enabled(this,Settings.NEXT)
                 ||controller.getPlayerError()!=null||controller.isCurrentMediaItemLive()
                 ||controller.isCurrentMediaItemDynamic())return false;
         Player session=PlaybackService.currentPlayer();
         if(session!=null&&!owns(session))return false;
+        if(queued()!=null&&controller.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)){
+            controller.seekToNextMediaItem();
+            if(Edition.canResume())controller.play();
+            return true;
+        }
+        if(next==null)return false;
         Intent open=next.intent();
         if(next.local()){
             if(resultKey!=null||!NextEpisode.download(source.uri)
@@ -409,7 +490,7 @@ public final class PlayerActivity extends Activity {
             return true;
         }
         // Never bring another app to the front while locked, in PiP, or in the background.
-        if(!resumed||isInPictureInPictureMode()||!returningEpisode()||!NextEpisode.stremio(getCallingPackage())
+        if(!resumed||isInPictureInPictureMode()||!(returningEpisode()||continuing())||!NextEpisode.stremio(getCallingPackage())
                 ||getSystemService(KeyguardManager.class).isKeyguardLocked()
                 ||!getSystemService(PowerManager.class).isInteractive())return false;
         // Finish the original request first so the new episode cannot replace its watched result.
@@ -426,10 +507,11 @@ public final class PlayerActivity extends Activity {
         if(opening||closed||isFinishing()||isDestroyed()||!owns(controller)
                 ||controller.getPlaybackState()!=Player.STATE_ENDED||controller.getPlayerError()!=null
                 ||controller.isCurrentMediaItemLive()||controller.isCurrentMediaItemDynamic())return;
-        if(!advance()&&returningEpisode())close();
+        if(!advance()&&(returningEpisode()||continuing()))close();
     }
     private void close() {
         if(closed)return;
+        if(continuing())rememberResult();
         closed=true;
         clearNext();
         PlaybackService.checkpoint();
@@ -443,7 +525,7 @@ public final class PlayerActivity extends Activity {
             if(failed&&source!=null)position=history.restore(source).position;
             boolean finite=!failed&&!player.isCurrentMediaItemLive()&&!player.isCurrentMediaItemDynamic();
             boolean returning=returningEpisode();
-            if(resultKey==null||returning){
+            if(firstResult==null&&(resultKey==null||returning)){
                 Intent result=PlaybackResult.create(position,player.getContentDuration(),
                         player.getPlaybackState(),finite,returning);
                 if(PlaybackResult.canDeliver(this,getCallingPackage(),result))setResult(RESULT_OK,result);

@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="sharedpref" path="playback.xml" />
         <exclude domain="sharedpref" path="watch.xml" />
         <exclude domain="sharedpref" path="drift_updates.xml" />
     </cloud-backup>
     <device-transfer>
+        <exclude domain="sharedpref" path="playback.xml" />
         <exclude domain="sharedpref" path="watch.xml" />
         <exclude domain="sharedpref" path="drift_updates.xml" />
     </device-transfer>

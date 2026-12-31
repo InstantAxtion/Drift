@@ -8,12 +8,14 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.Switch;
+import android.widget.TextView;
 
 import static app.drift.player.Ui.*;
 
 public final class SettingsActivity extends Activity {
     private Ui u;
     private ScreenAddon addon;
+    private TextView torBox;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -40,8 +42,10 @@ public final class SettingsActivity extends Activity {
         option(options,CALL,"Play during calls","Android may mute the audio",Settings.MIX,true);
         line(options);
         option(options,"M5 5L16 12L5 19ZM19 5V19","Next episode",
-                "Open in Stremio or play the next download",Settings.NEXT,true);
+                "Continue with TorBox, Stremio or downloads",Settings.NEXT,true);
         page.addView(options,u.lp(MATCH,WRAP));
+        u.gap(page,7);
+        torBox=link(page,LINK,"TorBox autoplay","Connect",TorBoxActivity.class);
         u.gap(page,15);
         addon=Edition.settings(u,page);
         link(page,"M20 11A8 8 0 1 0 19 16M20 5V11H14","App updates",
@@ -51,23 +55,26 @@ public final class SettingsActivity extends Activity {
     }
     @Override protected void onResume(){
         super.onResume();
+        torBox.setText(!TorBoxApi.connected(this)?"Connect":"Connected");
         addon.show();
     }
     @Override protected void onPause(){
         addon.hide();
         super.onPause();
     }
-    private void link(LinearLayout parent,String icon,String title,String detail,Class<? extends Activity> screen) {
+    private TextView link(LinearLayout parent,String icon,String title,String detail,Class<? extends Activity> screen) {
         LinearLayout row=u.row();
         u.pad(row,14,12);
         row.addView(u.icon(icon,ACCENT,20),u.lp(25,25));
         u.gap(row,10);
         row.addView(u.text(title,15,ACCENT,true),u.grow());
-        if(detail!=null)row.addView(u.text(detail,14,MUTED,false));
+        TextView value=detail==null?null:u.text(detail,14,MUTED,false);
+        if(value!=null)row.addView(value);
         u.gap(row,9);
         row.addView(u.icon(RIGHT,MUTED,17),u.lp(20,20));
         u.action(row,Color.TRANSPARENT,16,v->startActivity(new Intent(this,screen)));
         parent.addView(row,u.lp(MATCH,WRAP));
+        return value;
     }
     private void line(LinearLayout parent) {
         View line=new View(this);
@@ -98,6 +105,6 @@ public final class SettingsActivity extends Activity {
         parent.addView(row,u.lp(MATCH,WRAP));
     }
     private void help() {
-        u.info("Playing with "+getString(R.string.app_name),"In Stremio, select an external player in the playback settings, or use the external player icon while watching. Choose "+getString(R.string.app_name)+" when Android asks.\n\n"+Edition.HELP+"Go Home for a floating player. Lock your phone to keep listening. Drag sideways on the timeline to seek. Back closes the video.\n\nPlay during calls lets audio mix with other apps. Your device or call app can still mute media.\n\nNext episode opens the next available episode in Stremio when a show ends on screen. Tap Next episode in the video controls to skip credits. Stremio may still ask you to pick a stream. Drift Player uses the show name or IMDb ID to check Stremio’s Cinemeta catalog. Turn off Next episode to stop these lookups.\n\nTo watch offline, tap the download arrow during playback. Direct video files can be saved. Live streams and playlists need a connection.");
+        u.info("Playing with "+getString(R.string.app_name),"In Stremio, select an external player in the playback settings, or use the external player icon while watching. Choose "+getString(R.string.app_name)+" when Android asks.\n\n"+Edition.HELP+"Go Home for a floating player. Lock your phone to keep listening. Drag sideways on the timeline to seek. Back closes the video.\n\nPlay during calls lets audio mix with other apps. Your device or call app can still mute media.\n\nConnect TorBox to play matching episodes from your library even when locked. Without a match, Next episode can open Stremio when the player is on screen. Tap Next episode in the video controls to skip credits. Stremio may still ask you to pick a stream. Drift Player uses the show name or IMDb ID to check Stremio’s Cinemeta catalog. Turn off Next episode to stop these lookups.\n\nTo watch offline, tap the download arrow during playback. Direct video files can be saved. Live streams and playlists need a connection.");
     }
 }

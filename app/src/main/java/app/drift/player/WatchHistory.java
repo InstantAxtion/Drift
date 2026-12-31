@@ -44,7 +44,7 @@ final class WatchHistory {
     }
     private static String identity(Source source){
         Uri uri=source.uri;
-        if(!Source.web(uri))return uri.toString();
+        if(!Source.network(uri))return uri.toString();
         // A signed CDN location can change completely between Stremio handoffs.
         String episode=episode(source.title);
         if(episode==null)episode=episode(uri.getLastPathSegment());
@@ -75,6 +75,8 @@ final class WatchHistory {
         final long duration;
         Entry(Source source,long duration){this.source=source;this.duration=Math.max(0,duration);}
         Intent open(Context context){
+            if(TorBoxFile.internal(source.uri))return new Intent(context,PlayerActivity.class)
+                    .setAction(PlayerActivity.SAVED_FILE).putExtra("ref",source.uri.toString());
             return Source.open(context,source.uri,source.title)
                     .setDataAndType(source.uri,source.type.isEmpty()?"video/*":source.type)
                     .putExtra("position",source.position);
@@ -92,7 +94,7 @@ final class WatchHistory {
         String location=prefs.getString("uri",null);
         if(location==null)return null;
         Uri uri=Uri.parse(location);
-        if(!Source.web(uri)&&!"content".equals(uri.getScheme()))return null;
+        if(!Source.network(uri)&&!"content".equals(uri.getScheme()))return null;
         String id=prefs.getString("last","");
         Source source=new Source(uri,prefs.getString("title","Video"),prefs.getString("type",""),
                 position(id,0));

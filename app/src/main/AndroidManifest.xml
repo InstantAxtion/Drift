@@ -21,6 +21,7 @@
         android:logo="@drawable/drift_badge"
         android:usesCleartextTraffic="true"
         android:allowBackup="false"
+        android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true"
@@ -33,6 +34,7 @@
         </activity>
         <activity android:name=".DownloadsActivity" android:exported="false"/>
         <activity android:name=".SettingsActivity" android:exported="false"/>
+        <activity android:name=".TorBoxActivity" android:exported="false"/>
         <activity android:name=".ChangesActivity" android:exported="false"/>
         <activity android:name=".UpdatesActivity" android:exported="false" android:launchMode="singleTop"/>
         <receiver android:name=".InstallResult" android:exported="false">

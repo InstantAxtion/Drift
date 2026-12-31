@@ -7,6 +7,7 @@ import java.util.regex.Pattern;
 final class VideoFiles {
     private static final Pattern EXTENSION=Pattern.compile("(?i)\\.(mkv|mp4|webm|avi|m4v|mov|flv|ts|m2ts|3gp|mpg|mpeg|ogv|wmv)$");
 
+    static boolean videoName(String name){return name!=null&&EXTENSION.matcher(name).find();}
     static boolean playlist(String path,String type) {
         String p=path.toLowerCase(Locale.ROOT);
         String mime=type.toLowerCase(Locale.ROOT);

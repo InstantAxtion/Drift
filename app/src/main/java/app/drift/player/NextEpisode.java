@@ -20,7 +20,7 @@ record NextEpisode(Episode episode,Intent intent,boolean local) {
     static NextEpisode find(Context app,Source source,Episode current,String caller,Cinemeta.Fetch catalog){
         try {
             if(download(source.uri))return offline(app,source.uri,current);
-            if(!stremio(caller)||!Source.web(source.uri))return null;
+            if(!stremio(caller)||!Source.network(source.uri))return null;
             Episode next=Cinemeta.next(current,catalog,Instant.now());
             if(next==null)return null;
             String id=next.imdb();

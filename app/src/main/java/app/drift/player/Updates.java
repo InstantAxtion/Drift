@@ -32,7 +32,7 @@ final class Updates {
         InstallResult.abandon(app);
         discard(app);
         prefs(app).edit().clear().apply();
-        worker.execute(UpdateAccess::clear);
+        worker.execute(DeviceSecret.UPDATES::clear);
     }
 
     static synchronized boolean busy(){return task!=null&&!task.isDone();}
@@ -40,12 +40,12 @@ final class Updates {
         Context app=context.getApplicationContext();
         run(app,()->{
             status(app,"Checking for updates…");
-            String access=setupToken!=null?setupToken:UpdateAccess.read(prefs(app).getString("access",""));
+            String access=setupToken!=null?setupToken:DeviceSecret.UPDATES.read(prefs(app).getString("access",""));
             UpdateFeed feed=new UpdateFeed(access);
             UpdateFeed.Release release=feed.latest();
             if(Thread.currentThread().isInterrupted())return;
             if(setupToken!=null){
-                prefs(app).edit().putString("access",UpdateAccess.protect(access)).apply();
+                prefs(app).edit().putString("access",DeviceSecret.UPDATES.protect(access)).apply();
             }
             prefs(app).edit().putLong("checked",System.currentTimeMillis()).apply();
             if(release==null){
