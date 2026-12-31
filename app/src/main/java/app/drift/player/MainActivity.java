@@ -31,7 +31,7 @@ public final class MainActivity extends Activity {
         LinearLayout page=u.screen();
         LinearLayout top=u.row();
         ImageView mark=new ImageView(this);
-        mark.setImageResource(R.drawable.drift);
+        mark.setImageResource(getApplicationInfo().logo);
         top.addView(mark,u.lp(42,42));
         u.gap(top,10);
         TextView name=u.text(getString(R.string.app_name),29,WHITE,true);

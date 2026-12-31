@@ -1,4 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <application android:icon="@mipmap/ic_launcher" tools:replace="android:icon"/>
+    <application android:icon="@mipmap/drift_player_wave"
+        android:roundIcon="@mipmap/drift_player_wave"
+        android:logo="@drawable/drift_badge"
+        tools:replace="android:icon,android:logo">
+        <activity android:name=".MainActivity" android:icon="@mipmap/drift_player_wave"
+            android:roundIcon="@mipmap/drift_player_wave"/>
+        <activity android:name=".PlayerActivity" android:icon="@mipmap/drift_player_wave"
+            android:roundIcon="@mipmap/drift_player_wave"/>
+    </application>
 </manifest>

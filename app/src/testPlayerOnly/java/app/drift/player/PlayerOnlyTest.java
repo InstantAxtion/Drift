@@ -28,12 +28,18 @@ public class PlayerOnlyTest {
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
     public void blueWaveHasLauncherThemedAndInAppArtwork() throws Exception {
-        assertEquals(R.mipmap.ic_launcher,app.getApplicationInfo().icon);
-        AdaptiveIconDrawable launcher=(AdaptiveIconDrawable)app.getDrawable(R.mipmap.ic_launcher);
+        assertEquals(R.mipmap.drift_player_wave,app.getApplicationInfo().icon);
+        AdaptiveIconDrawable launcher=(AdaptiveIconDrawable)app.getDrawable(R.mipmap.drift_player_wave);
         assertNotNull(launcher.getBackground());
         assertNotNull(launcher.getForeground());
         assertNotNull(launcher.getMonochrome());
-        assertTrue(app.getDrawable(R.drawable.drift) instanceof BitmapDrawable);
+        assertEquals(R.drawable.drift_badge,app.getApplicationInfo().logo);
+        assertTrue(app.getApplicationInfo().loadLogo(app.getPackageManager()) instanceof BitmapDrawable);
+        for(Class<?> activity:List.of(MainActivity.class,PlayerActivity.class)){
+            var info=app.getPackageManager().getActivityInfo(new android.content.ComponentName(app,activity),0);
+            assertEquals(R.mipmap.drift_player_wave,info.icon);
+            assertTrue(info.loadIcon(app.getPackageManager()) instanceof AdaptiveIconDrawable);
+        }
 
         Bitmap preview=Bitmap.createBitmap(192,192,Bitmap.Config.ARGB_8888);
         launcher.setBounds(0,0,192,192);
