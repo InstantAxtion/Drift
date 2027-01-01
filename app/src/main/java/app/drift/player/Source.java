@@ -72,6 +72,11 @@ final class Source {
         String type=intent.getType();
         return new Source(uri,title,type!=null?type.toLowerCase(Locale.ROOT):"",ms);
     }
+    static String caller(MediaItem item){
+        Bundle extras=item==null?null:item.requestMetadata.extras;
+        String caller=extras==null?null:extras.getString("drift.caller");
+        return NextEpisode.stremio(caller)?caller:null;
+    }
     MediaItem item(String id) {
         return item(id,null);
     }

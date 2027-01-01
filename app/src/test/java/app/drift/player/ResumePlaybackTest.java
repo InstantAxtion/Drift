@@ -40,6 +40,121 @@ public class ResumePlaybackTest {
     }
     @After public void destroy(){service.destroy();}
 
+    private static final String STREMIO="com.stremio.one";
+    private NextEpisode streamLink(){
+        return new NextEpisode(new Episode("north shore","tt1234567",0,1,5),
+                new Intent(Intent.ACTION_VIEW,Uri.parse("stremio:///detail/series/tt1234567/tt1234567:1:5?autoPlay=true"))
+                        .setPackage(STREMIO),false);
+    }
+    private void pressNext(PlayerActivity activity){
+        var found=new java.util.ArrayList<android.view.View>();
+        activity.getWindow().getDecorView().findViewsWithText(found,
+                "Next episode",android.view.View.FIND_VIEWS_WITH_TEXT);
+        assertEquals(1,found.size());
+        assertEquals(android.view.View.VISIBLE,found.get(0).getVisibility());
+        assertTrue(found.get(0).performClick());
+        idle();
+    }
+    @Test public void nextTapFromNotificationUsesPlayingItemsStremioDestination(){
+        Source source=new Source(Uri.parse("https://cdn.test/North.Shore.S01E04.mp4"),
+                "North Shore S01E04","video/mp4",0);
+        player.setMediaItem(source.item("handoff",STREMIO));
+        player.setPlayWhenReady(true);
+        Intent resume=new Intent(app,PlayerActivity.class).setAction(PlayerActivity.RESUME);
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,resume).setup()){
+            idle();
+            assertNull(screen.get().getCallingPackage());
+            screen.get().nextReady("handoff",streamLink());
+            pressNext(screen.get());
+            assertTrue("Next must leave the old episode. Live="+player.isCurrentMediaItemLive()
+                    +" dynamic="+player.isCurrentMediaItemDynamic()+" caller="+Source.caller(player.getCurrentMediaItem())
+                    +" interactive="+app.getSystemService(android.os.PowerManager.class).isInteractive()
+                    +" locked="+app.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked(),
+                    screen.get().isFinishing());
+            assertEquals(0,player.getMediaItemCount());
+            Intent opened=shadowOf(screen.get()).getNextStartedActivity();
+            assertNotNull(opened);
+            assertEquals(STREMIO,opened.getPackage());
+            assertEquals(streamLink().intent().getData(),opened.getData());
+            assertNull(shadowOf(screen.get()).getNextStartedActivity());
+        }
+    }
+    @Test public void nextTapPlaysTheQueuedEpisode(){
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0)).setup()){
+            idle();
+            String root=player.getCurrentMediaItem().mediaId;
+            Source file=new Source(Uri.parse("content://downloads/my_downloads/5"),"North Shore S01E05","video/mp4",0);
+            player.addMediaItem(file.item(root+"|5"));
+            idle();
+            pressNext(screen.get());
+            assertEquals(root+"|5",player.getCurrentMediaItem().mediaId);
+            assertTrue(player.getPlayWhenReady());
+            assertFalse(screen.get().isFinishing());
+            assertNull(shadowOf(screen.get()).getNextStartedActivity());
+        }
+    }
+    @Test public void nextTapOnOriginalVideoOpensExactEpisodeAndReturnsPosition(){
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0).putExtra("return_result",true))){
+            shadowOf(screen.get()).setCallingPackage(STREMIO);
+            screen.setup();
+            idle();
+            player.seekTo(125_000);
+            idle();
+            screen.get().nextReady(player.getCurrentMediaItem().mediaId,streamLink());
+            pressNext(screen.get());
+            assertTrue(screen.get().isFinishing());
+            var result=shadowOf(screen.get());
+            assertEquals("user",result.getResultIntent().getStringExtra("end_by"));
+            assertEquals(125_000,result.getResultIntent().getLongExtra("extra_position",-1));
+            assertEquals(streamLink().intent().getData(),result.getNextStartedActivity().getData());
+            assertNull(result.getNextStartedActivity());
+        }
+    }
+    @Test public void resumeFromNotificationReturnsPositionThroughOriginalStremioWindow(){
+        try(var original=Robolectric.buildActivity(PlayerActivity.class,episode("four",0).putExtra("return_result",true))){
+            shadowOf(original.get()).setCallingPackage(STREMIO);
+            original.setup();
+            idle();
+            original.pause().stop();
+            try(var reopened=Robolectric.buildActivity(PlayerActivity.class,
+                    new Intent(app,PlayerActivity.class).setAction(PlayerActivity.RESUME)).setup()){
+                idle();
+                player.seekTo(567_000);
+                idle();
+                reopened.get().nextReady(player.getCurrentMediaItem().mediaId,streamLink());
+                pressNext(reopened.get());
+                assertTrue(reopened.get().isFinishing());
+                assertTrue(original.get().isFinishing());
+                Intent result=shadowOf(original.get()).getResultIntent();
+                assertNotNull(result);
+                assertEquals(567_000,result.getLongExtra("extra_position",-1));
+                assertNull(shadowOf(reopened.get()).getResultIntent());
+                assertEquals(streamLink().intent().getData(),shadowOf(reopened.get()).getNextStartedActivity().getData());
+            }
+        }
+    }
+    @Test public void nativeCompletionCannotRaceAnotherEpisodeLink(){
+        var pkg=new android.content.pm.PackageInfo();
+        pkg.packageName=STREMIO;
+        pkg.versionName="2.3.2";
+        shadowOf(app.getPackageManager()).installPackage(pkg);
+        TestPlayback playback=withEndSignal();
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0).putExtra("return_result",true))){
+            shadowOf(screen.get()).setCallingPackage(STREMIO);
+            screen.setup();
+            idle();
+            screen.get().nextReady(player.getCurrentMediaItem().mediaId,streamLink());
+            playback.endEpisode();
+            idle();
+            assertTrue(screen.get().isFinishing());
+            var result=shadowOf(screen.get());
+            assertEquals("playback_completion",result.getResultIntent().getStringExtra("end_by"));
+            assertEquals(2_000_000,result.getResultIntent().getLongExtra("extra_position",-1));
+            assertEquals(2_000_000,result.getResultIntent().getLongExtra("extra_duration",-1));
+            assertNull(result.getNextStartedActivity());
+        }
+    }
+
     @Test public void playerLeavesAndroidStatusBarVisibleAfterReturning(){
         try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0)).setup()){
             for(int i=0;i<2;i++){

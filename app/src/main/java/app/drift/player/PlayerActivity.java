@@ -18,6 +18,7 @@ import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
 import androidx.media3.ui.*;
 import com.google.common.util.concurrent.ListenableFuture;
+import java.lang.ref.WeakReference;
 import java.util.UUID;
 import static app.drift.player.Ui.*;
 
@@ -39,6 +40,9 @@ public final class PlayerActivity extends Activity {
     private String resultKey;
     private String itemId;
     private Intent firstResult;
+    // Android sends a result only through the window that Stremio launched.
+    // A notification or Resume can open a second window onto the same player.
+    private static WeakReference<PlayerActivity> originalWindow=new WeakReference<>(null);
     private final EpisodeQueue.Observer observer=this::nextReady;
     private NextEpisode next;
     private TextView nextButton;
@@ -172,6 +176,8 @@ public final class PlayerActivity extends Activity {
             source=Source.from(current);
         }
         opening=false;
+        if(returningEpisode()&&NextEpisode.stremio(getCallingPackage()))
+            originalWindow=new WeakReference<>(this);
         if(source!=null) title.setText(source.title);
         download.setVisibility(source!=null&&Source.web(source.uri)?View.VISIBLE:View.GONE);
         if(controller.getPlayerError()!=null) listener.onPlayerError(controller.getPlayerError());
@@ -243,7 +249,12 @@ public final class PlayerActivity extends Activity {
         nextButton.setMinimumHeight(u.d(48));
         nextButton.setVisibility(View.GONE);
         u.pad(nextButton,16,8);
-        u.action(nextButton,ACCENT,24,v->advance());
+        u.action(nextButton,ACCENT,24,v->{
+            if(!advance(true)){
+                updateControlVisibility();
+                u.toast("The next episode isn’t available right now. Open it in Stremio.");
+            }
+        });
         FrameLayout.LayoutParams nextLayout=new FrameLayout.LayoutParams(WRAP,WRAP,Gravity.END|Gravity.TOP);
         nextLayout.topMargin=u.d(64);
         nextLayout.setMarginEnd(u.d(14));
@@ -411,6 +422,14 @@ public final class PlayerActivity extends Activity {
     private boolean continuing(){
         return resultKey!=null&&itemId!=null&&itemId.contains("|")&&source!=null;
     }
+    private PlayerActivity resultWindow(){
+        PlayerActivity original=originalWindow.get();
+        if(resultKey==null&&original!=null&&original!=this&&!original.closed
+                &&!original.isFinishing()&&!original.isDestroyed()&&itemId!=null
+                &&itemId.equals(original.itemId)&&(original.returningEpisode()||original.continuing()))
+            return original;
+        return this;
+    }
     private Source queued(){
         if(closed||!owns(controller))return null;
         int index=controller.getCurrentMediaItemIndex()+1;
@@ -433,15 +452,23 @@ public final class PlayerActivity extends Activity {
         next=found;
         updateControlVisibility();
     }
-    private boolean advance(){
+    private boolean advance(boolean tapped){
+        // Media3 can expose a temporary dynamic timeline when a controller
+        // reconnects. Only the service can offer a target, after validating VOD.
         if(closed||opening||!owns(controller)||!Settings.enabled(this,Settings.NEXT)
                 ||controller.getPlayerError()!=null||controller.isCurrentMediaItemLive()
-                ||controller.isCurrentMediaItemDynamic())return false;
+                ||(!tapped&&controller.isCurrentMediaItemDynamic()))return false;
         Player session=PlaybackService.currentPlayer();
         if(session!=null&&!owns(session))return false;
-        if(queued()!=null&&controller.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)){
-            controller.seekToNextMediaItem();
-            if(Edition.canResume())controller.play();
+        Player active=session!=null?session:controller;
+        if(queued()!=null){
+            int index=active.getCurrentMediaItemIndex()+1;
+            if(index>=active.getMediaItemCount()||!EpisodeQueue.follows(itemId,active.getMediaItemAt(index)))
+                return false;
+            if(active.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM))active.seekToNextMediaItem();
+            else if(active.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM))active.seekToDefaultPosition(index);
+            else return false;
+            if(Edition.canResume())active.play();
             return true;
         }
         if(next==null)return false;
@@ -455,12 +482,16 @@ public final class PlayerActivity extends Activity {
             if(readIntent(open,null))attach();
             return true;
         }
-        // Never bring another app to the front while locked, in PiP, or in the background.
-        if(!resumed||isInPictureInPictureMode()||!(returningEpisode()||continuing())||!NextEpisode.stremio(getCallingPackage())
+        // The destination comes from the service's lookup for this exact media ID.
+        // Reopening the player from a notification has no Activity caller.
+        String caller=Source.caller(active.getCurrentMediaItem());
+        if(!NextEpisode.stremio(open.getPackage())||caller!=null&&!caller.equals(open.getPackage())
+                ||!started||(!resumed&&!(tapped&&hasWindowFocus()))||isInPictureInPictureMode()
                 ||getSystemService(KeyguardManager.class).isKeyguardLocked()
                 ||!getSystemService(PowerManager.class).isInteractive())return false;
-        // Finish the original request first so the new episode cannot replace its watched result.
-        close();
+        // Stremio 2.3.2's completion callback marks the current video before
+        // navigating to its next video. Do not race it with a second navigation.
+        if(close())return true;
         try {startActivity(open);}
         catch(android.content.ActivityNotFoundException|SecurityException unavailable){
             u.toast("Open the next episode in Stremio.");
@@ -473,11 +504,12 @@ public final class PlayerActivity extends Activity {
         if(opening||closed||isFinishing()||isDestroyed()||!owns(controller)
                 ||controller.getPlaybackState()!=Player.STATE_ENDED||controller.getPlayerError()!=null
                 ||controller.isCurrentMediaItemLive()||controller.isCurrentMediaItemDynamic())return;
-        if(!advance()&&(returningEpisode()||continuing()))close();
+        if(!advance(false)&&(returningEpisode()||continuing()))close();
     }
-    private void close() {
-        if(closed)return;
-        if(continuing())rememberResult();
+    /** True if the original Stremio window will process its own Next action. */
+    private boolean close() {
+        if(closed)return false;
+        boolean nativeNext=false;
         closed=true;
         clearNext();
         PlaybackService.checkpoint();
@@ -490,18 +522,32 @@ public final class PlayerActivity extends Activity {
             boolean failed=player.getPlayerError()!=null;
             if(failed&&source!=null)position=history.restore(source).position;
             boolean finite=!failed&&!player.isCurrentMediaItemLive()&&!player.isCurrentMediaItemDynamic();
-            boolean returning=returningEpisode();
-            if(firstResult==null&&(resultKey==null||returning)){
+            PlayerActivity target=resultWindow();
+            if(target.continuing())target.rememberResult();
+            boolean returning=target.returningEpisode();
+            String caller=target.getCallingPackage();
+            if(target.firstResult==null&&(target.resultKey==null||returning)){
                 Intent result=PlaybackResult.create(position,player.getContentDuration(),
-                        player.getPlaybackState(),finite,returning);
-                if(PlaybackResult.canDeliver(this,getCallingPackage(),result))setResult(RESULT_OK,result);
+                        player.getPlaybackState(),finite,returning,caller);
+                if(PlaybackResult.canDeliver(this,caller,result)){
+                    target.setResult(RESULT_OK,result);
+                    nativeNext=returning&&"playback_completion".equals(result.getStringExtra("end_by"))
+                            &&PlaybackResult.handlesNextOnCompletion(this,caller);
+                }
+            }
+            if(target!=this){
+                target.closed=true;
+                target.clearNext();
+                target.finish();
             }
             controller.stop();
             controller.clearMediaItems();
         }
         finish();
+        return nativeNext;
     }
     @Override protected void onDestroy() {
+        if(originalWindow.get()==this)originalWindow.clear();
         clearNext();
         if(controller!=null)controller.removeListener(listener);
         if(future!=null) MediaController.releaseFuture(future);

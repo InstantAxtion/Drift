@@ -34,6 +34,18 @@ public class PlaybackResultTest {
         assertNull(exit.getData());
         assertEquals("user",PlaybackResult.create(899_999,1_000_000,Player.STATE_READY,true,true).getStringExtra("end_by"));
     }
+    @Test public void stremioCreditsUseItsOwnThresholdOnlyOnExit(){
+        for(String caller:new String[]{"com.stremio.one","com.stremio.stremio"}){
+            for(long position:new long[]{1,500_000,700_000,700_001,830_000,999_999}){
+                Intent result=PlaybackResult.create(position,1_000_000,Player.STATE_READY,true,true,caller);
+                assertEquals(position>700_000?"playback_completion":"user",result.getStringExtra("end_by"));
+                assertEquals(position,result.getLongExtra("extra_position",-1));
+            }
+            assertEquals("user",PlaybackResult.create(850,1000,Player.STATE_READY,true,false,caller).getStringExtra("end_by"));
+            assertEquals("user",PlaybackResult.create(850,1000,Player.STATE_READY,false,true,caller).getStringExtra("end_by"));
+            assertEquals("user",PlaybackResult.create(850,1000,Player.STATE_IDLE,true,true,caller).getStringExtra("end_by"));
+        }
+    }
     @Test public void unfinishedLiveAndFailedPlaybackNeverClaimCompletion() {
         for(Intent result:new Intent[]{
                 PlaybackResult.create(900,1000,Player.STATE_READY,true,false),
@@ -51,6 +63,12 @@ public class PlaybackResultTest {
         assertEquals("playback_completion",unknown.getStringExtra("end_by"));
         assertEquals(0L,unknown.getLongExtra("extra_duration",-1));
         assertEquals(123,unknown.getIntExtra("position",-1));
+        Intent stremio=PlaybackResult.create(123,C.TIME_UNSET,Player.STATE_ENDED,true,true,"com.stremio.one");
+        assertEquals(123,stremio.getLongExtra("extra_duration",-1));
+        assertEquals(123,stremio.getLongExtra("extra_position",-1));
+        Intent early=PlaybackResult.create(123,C.TIME_UNSET,Player.STATE_READY,true,true,"com.stremio.one");
+        assertEquals(0,early.getLongExtra("extra_duration",-1));
+        assertEquals("user",early.getStringExtra("end_by"));
     }
 
     @Test public void onlyKnownBrokenStremioVersionSkipsPartialResult(){

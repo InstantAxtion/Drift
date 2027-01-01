@@ -32,7 +32,7 @@ Drift Player starts work after Stremio hands over the stream. If a connection st
 
 Start the episode **from Stremio** and choose either edition as the external player. When playback ends, Drift Player closes the player and sends Stremio a result for the episode it opened. If Drift played several episodes automatically, Stremio can only receive the first episode’s result. Later episodes may still need a manual watched checkmark. This also works if the player is in picture-in-picture or the screen is off and playback is still running. Stremio may process the result when you return to it.
 
-To skip the credits, use the player's **Back** arrow or Android Back after reaching 90% of a video with a known duration. Drift Player reports completion on exit. Reaching 90% by itself never interrupts the video. Stremio controls the watched checkmark and stream selection.
+Drift reports completion at the end of a video or when you leave a ready, finite Stremio video after more than **70%** of its runtime. This applies to **Next episode** and Back. Passing that point never interrupts playback. If you return through the notification while the original Stremio window is still running, Drift routes the result through that window. Stremio controls the watched checkmark and stream selection.
 
 An earlier exit saves your place in Drift Player. The player ordinarily sends the position and duration to the caller as well. Stremio for Android 2.3.2 can mistake a partial result for a watched episode. When the player identifies that version it keeps partial progress locally instead. Start the same episode from Stremio again to resume and report completion.
 
@@ -43,7 +43,7 @@ The result belongs to the original Android playback request. Opening a downloade
 Leave **Settings → Playback → Next episode** and **Screen-off playback** on. Play an episode from Stremio and tap the video to see the controls.
 
 - **Auto · Next episode** means Drift has queued a playable file. It can continue while the phone is locked or the video is in picture-in-picture. Tap the button to skip the credits.
-- **Next episode** without Auto opens the next episode’s stream list in Stremio. Drift can do that automatically when the video ends with the player on screen and the phone unlocked. It never opens another app over the lock screen.
+- **Next episode** without Auto sends you back to Stremio. Stremio for Android 2.3.2 handles a completed result by marking the episode watched and checking for the next episode. Drift lets that happen without sending a competing link. For other handoffs, Drift asks Stremio to play the specific next episode. You may still need to select a stream. Drift never opens another app over the lock screen.
 - **Back** closes playback.
 
 Drift checks this edition’s completed **Downloads** first. Save consecutive episodes using names like `North Shore S01E04.mkv` and `North Shore S01E05.mkv`. A single exact match for the same series, year and season works from either a recognized Stremio stream or another Drift download. Starting from Downloads needs no network lookup.

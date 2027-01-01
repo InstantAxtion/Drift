@@ -24,8 +24,10 @@ record NextEpisode(Episode episode,Intent intent,boolean local) {
             Episode next=Cinemeta.next(current,catalog,Instant.now());
             if(next==null)return null;
             String id=next.imdb();
-            Uri detail=Uri.parse("stremio:///detail/series/"+id).buildUpon()
-                    .appendPath(id+":"+next.season()+":"+next.number()).build();
+            // Match Stremio Android's streamsWithAutoPlay route. Cinemeta validates
+            // the IMDb ID, season and episode before any path is built.
+            Uri detail=Uri.parse("stremio:///detail/series/"+id+"/"+id+":"+next.season()+":"+next.number()
+                    +"?autoPlay=true");
             return new NextEpisode(next,new Intent(Intent.ACTION_VIEW,detail).setPackage(caller)
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),false);
         } catch(IOException|JSONException|RuntimeException unavailable){

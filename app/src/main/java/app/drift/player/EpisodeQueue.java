@@ -85,7 +85,7 @@ final class EpisodeQueue implements Player.Listener {
                 ?timeline.getWindow(before.mediaItemIndex,new Timeline.Window()).getDurationMs():0;
         boolean ended=reason==Player.DISCONTINUITY_REASON_AUTO_TRANSITION;
         Intent result=PlaybackResult.create(before.contentPositionMs,duration,
-                ended?Player.STATE_ENDED:Player.STATE_READY,true,true);
+                ended?Player.STATE_ENDED:Player.STATE_READY,true,true,Source.caller(before.mediaItem));
         if("playback_completion".equals(result.getStringExtra("end_by")))history.finish(previous);
         else history.save(previous,before.contentPositionMs,duration);
         if(before.mediaItem.mediaId.equals(root(before.mediaItem.mediaId))){
@@ -118,7 +118,7 @@ final class EpisodeQueue implements Player.Listener {
                 ||player.getPlayerError()!=null||player.isCurrentMediaItemLive()
                 ||player.isCurrentMediaItemDynamic()||player.getMediaItemCount()!=1)return;
         Source source=Source.from(item);
-        String caller=item.requestMetadata.extras==null?null:item.requestMetadata.extras.getString("drift.caller");
+        String caller=Source.caller(item);
         if(source==null||!(NextEpisode.download(source.uri)||NextEpisode.stremio(caller)&&Source.web(source.uri)))return;
         Episode current=Episode.identify(source,hints.forUri(source.uri));
         if(current==null)return;

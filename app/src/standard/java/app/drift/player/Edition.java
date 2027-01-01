@@ -9,6 +9,7 @@ final class Edition {
     static final String HEADLINE="Player + timer";
     static ReleaseNote[] changes(){
         return new ReleaseNote[]{
+            ReleaseNote.V2_23,
             new ReleaseNote("2.22","Call notifications and autoplay",
                     "The countdown keeps its original time in notifications. "+ReleaseNote.V2_22.description()),
             ReleaseNote.V2_21,

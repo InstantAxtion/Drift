@@ -58,13 +58,13 @@ public class NextEpisodeTest {
         String header="attachment; filename*=UTF-8''North%20Shore.S01E04.mkv";
         assertEquals(current,Episode.identify(opaque,EpisodeFileHint.filename(header)));
     }
-    @Test public void sendsOnlyShowNameAndIdAndUsesEncodedEpisodeLink() throws Exception {
+    @Test public void sendsOnlyShowNameAndIdAndUsesStremioAutoplayLink() throws Exception {
         video(2,1);video(1,6);video(0,1);video(1,5);
         var target=find();
         assertEquals(List.of("catalog/series/top/search=north%20shore.json","meta/series/"+ID+".json"),queries);
         assertEquals(Intent.ACTION_VIEW,target.intent().getAction());
         assertEquals(CALLER,target.intent().getPackage());
-        assertEquals("stremio:///detail/series/"+ID+"/"+ID+"%3A1%3A5",target.intent().getDataString());
+        assertEquals("stremio:///detail/series/"+ID+"/"+ID+":1:5?autoPlay=true",target.intent().getDataString());
         assertFalse(target.local());
         assertNull(target.intent().getExtras());
     }
