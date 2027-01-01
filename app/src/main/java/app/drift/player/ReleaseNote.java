@@ -2,8 +2,10 @@ package app.drift.player;
 
 /** Shared releases. Each edition includes its own history, newest first. */
 record ReleaseNote(String version,String title,String description) {
+    static final ReleaseNote V2_24=new ReleaseNote("2.24","Watched at 90%",
+            "Drift reports an episode as watched when it ends or you leave at 90% or later. Reaching 90% never interrupts playback.");
     static final ReleaseNote V2_23=new ReleaseNote("2.23","Next episode and watched progress",
-            "Next episode works after reopening the player. Drift now reports completion to Stremio when you finish or leave after watching more than 70% of a video.");
+            "Fixed Next episode after reopening the player and improved how Drift returns progress to Stremio.");
     static final ReleaseNote V2_22=new ReleaseNote("2.22","Screen-off autoplay",
             "Play the next matching download while locked. Turn on Season pack autoplay in Settings to try the same Torrentio pack without another sign-in. The status bar stays visible for calls.");
     static final ReleaseNote V2_21=new ReleaseNote("2.21","Simpler playback",

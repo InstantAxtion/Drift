@@ -40,10 +40,10 @@ final class PlaybackResult {
         duration=Math.max(0,duration);
         position=Math.max(0,position);
         boolean ended=state==Player.STATE_ENDED;
-        // Stremio checks >70% when a player returns. Apply the ratio in the
-        // correct direction, only on exit. Other players retain the 90% rule.
+        // Round 90% up to the first qualifying millisecond without multiplying
+        // the duration. This only affects an exit or skip, never playback itself.
         boolean credits=closingForCaller&&state==Player.STATE_READY&&duration>0
-                &&(NextEpisode.stremio(caller)?position/(double)duration>0.70:position>=duration-duration/10);
+                &&position>=duration-duration/10;
         boolean completed=finite&&(ended||credits);
         // Some containers never expose a duration. At a natural end only,
         // the final content timestamp is the best available length for Stremio.

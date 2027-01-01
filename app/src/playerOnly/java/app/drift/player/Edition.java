@@ -9,6 +9,7 @@ final class Edition {
     static final String HELP="";
     static ReleaseNote[] changes(){
         return new ReleaseNote[]{
+            ReleaseNote.V2_24,
             ReleaseNote.V2_23,
             ReleaseNote.V2_22,
             ReleaseNote.V2_21,

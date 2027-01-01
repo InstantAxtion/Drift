@@ -34,16 +34,18 @@ public class PlaybackResultTest {
         assertNull(exit.getData());
         assertEquals("user",PlaybackResult.create(899_999,1_000_000,Player.STATE_READY,true,true).getStringExtra("end_by"));
     }
-    @Test public void stremioCreditsUseItsOwnThresholdOnlyOnExit(){
+    @Test public void stremioCreditsStartAtExactlyNinetyPercentOnlyOnExit(){
         for(String caller:new String[]{"com.stremio.one","com.stremio.stremio"}){
-            for(long position:new long[]{1,500_000,700_000,700_001,830_000,999_999}){
+            for(long position:new long[]{1,500_000,700_000,700_001,830_000,899_999,900_000,900_001,999_999}){
                 Intent result=PlaybackResult.create(position,1_000_000,Player.STATE_READY,true,true,caller);
-                assertEquals(position>700_000?"playback_completion":"user",result.getStringExtra("end_by"));
+                assertEquals(position>=900_000?"playback_completion":"user",result.getStringExtra("end_by"));
                 assertEquals(position,result.getLongExtra("extra_position",-1));
             }
-            assertEquals("user",PlaybackResult.create(850,1000,Player.STATE_READY,true,false,caller).getStringExtra("end_by"));
-            assertEquals("user",PlaybackResult.create(850,1000,Player.STATE_READY,false,true,caller).getStringExtra("end_by"));
-            assertEquals("user",PlaybackResult.create(850,1000,Player.STATE_IDLE,true,true,caller).getStringExtra("end_by"));
+            assertEquals("user",PlaybackResult.create(900,1001,Player.STATE_READY,true,true,caller).getStringExtra("end_by"));
+            assertEquals("playback_completion",PlaybackResult.create(901,1001,Player.STATE_READY,true,true,caller).getStringExtra("end_by"));
+            assertEquals("user",PlaybackResult.create(950,1000,Player.STATE_READY,true,false,caller).getStringExtra("end_by"));
+            assertEquals("user",PlaybackResult.create(950,1000,Player.STATE_READY,false,true,caller).getStringExtra("end_by"));
+            assertEquals("user",PlaybackResult.create(950,1000,Player.STATE_IDLE,true,true,caller).getStringExtra("end_by"));
         }
     }
     @Test public void unfinishedLiveAndFailedPlaybackNeverClaimCompletion() {
@@ -77,6 +79,10 @@ public class PlaybackResultTest {
         pkg.packageName="com.stremio.one";
         pkg.versionName="2.3.2";
         shadowOf(app.getPackageManager()).installPackage(pkg);
+        assertFalse(PlaybackResult.canDeliver(app,pkg.packageName,
+                PlaybackResult.create(89_999,100_000,Player.STATE_READY,true,true,pkg.packageName)));
+        assertTrue(PlaybackResult.canDeliver(app,pkg.packageName,
+                PlaybackResult.create(90_000,100_000,Player.STATE_READY,true,true,pkg.packageName)));
         Intent partial=PlaybackResult.create(45_000,100_000,Player.STATE_READY,true,true);
         assertFalse(PlaybackResult.canDeliver(app,pkg.packageName,partial));
         assertTrue(PlaybackResult.canDeliver(app,null,partial));
