@@ -19,9 +19,6 @@ import androidx.media3.session.SessionToken;
 import androidx.media3.ui.*;
 import com.google.common.util.concurrent.ListenableFuture;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import static app.drift.player.Ui.*;
 
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
@@ -41,16 +38,20 @@ public final class PlayerActivity extends Activity {
     private boolean started,canPip,closed,opening;
     private String resultKey;
     private String itemId;
-    private static final ExecutorService episodeWorker=Executors.newSingleThreadExecutor();
-    private Future<?> lookup;
+    private Intent firstResult;
+    private final EpisodeQueue.Observer observer=this::nextReady;
     private NextEpisode next;
     private TextView nextButton;
     private boolean resumed;
 
     private final Player.Listener listener=new Player.Listener() {
         @Override public void onEvents(Player player,Player.Events events) {
+            if(!closed&&events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION))follow(player.getCurrentMediaItem());
             sync();
-            if(events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED,Player.EVENT_TIMELINE_CHANGED))findNext();
+            if(events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED,Player.EVENT_TIMELINE_CHANGED,Player.EVENT_MEDIA_ITEM_TRANSITION)){
+                findNext();
+                updateControlVisibility();
+            }
             if(events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED))checkCompletion();
         }
         @Override public void onPlayerError(PlaybackException e) {
@@ -99,6 +100,21 @@ public final class PlayerActivity extends Activity {
         return androidx.core.content.ContextCompat.getMainExecutor(this);
     }
     private boolean readIntent(Intent intent,Bundle state) {
+        if(state!=null){
+            resultKey=state.getString("resultKey");
+            itemId=state.getString("itemId");
+            firstResult=state.getParcelable("firstResult");
+            if(firstResult!=null)setResult(RESULT_OK,firstResult);
+            if(itemId!=null&&itemId.contains("|")){
+                // Never reload the original handoff after a background transition.
+                WatchHistory.Entry live=PlaybackService.current();
+                if(live==null)live=history.last();
+                if(live==null){finish();return false;}
+                source=live.source;
+                opening=!PlaybackService.hasVideo();
+                return true;
+            }
+        }
         if(RESUME.equals(intent.getAction())) {opening=false;return true;}
         try { source=Source.read(this,intent); } catch(RuntimeException invalid) {source=null;}
         if(source==null) {
@@ -106,11 +122,7 @@ public final class PlayerActivity extends Activity {
             finish();return false;
         }
         title.setText(source.title);
-        if(state!=null) {
-            resultKey=state.getString("resultKey");
-            itemId=state.getString("itemId");
-            source=source.at(state.getLong("position",source.position));
-        }
+        if(state!=null)source=source.at(state.getLong("position",source.position));
         // Android associates the result with the original launch. A singleTop
         // re-entry may resume this episode or switch to a completely different one.
         if(resultKey==null&&PlaybackResult.requested(intent,getCallingPackage()))
@@ -130,6 +142,7 @@ public final class PlayerActivity extends Activity {
     private void attach() {
         if(started)video.setPlayer(controller);
         MediaItem current=controller.getCurrentMediaItem();
+        follow(current);
         if(opening&&source!=null&&(current==null||!current.mediaId.equals(itemId))) {
             error.setVisibility(View.GONE);
             updateControlVisibility();
@@ -146,7 +159,7 @@ public final class PlayerActivity extends Activity {
                 if(Edition.canResume())controller.play();
             } else {
                 source=history.restore(source);
-                controller.setMediaItem(source.item(itemId),source.position);
+                controller.setMediaItem(source.item(itemId,getCallingPackage()),source.position);
                 controller.prepare();
                 controller.play();
             }
@@ -164,7 +177,32 @@ public final class PlayerActivity extends Activity {
         if(controller.getPlayerError()!=null) listener.onPlayerError(controller.getPlayerError());
         sync();
         findNext();
+        updateControlVisibility();
         checkCompletion();
+    }
+
+    private void follow(MediaItem current){
+        if(!EpisodeQueue.follows(itemId,current))return;
+        Source nextSource=Source.from(current);
+        if(nextSource==null)return;
+        rememberResult();
+        clearNext();
+        itemId=current.mediaId;
+        source=nextSource;
+        opening=false;
+        title.setText(source.title);
+        download.setVisibility(Source.web(source.uri)?View.VISIBLE:View.GONE);
+        error.setVisibility(View.GONE);
+        updateControlVisibility();
+    }
+    private void rememberResult(){
+        if(firstResult==null&&resultKey!=null){
+            Intent result=PlaybackService.originalResult(itemId,resultKey);
+            if(result!=null&&PlaybackResult.canDeliver(this,getCallingPackage(),result)){
+                firstResult=result;
+                setResult(RESULT_OK,result);
+            }
+        }
     }
 
     private void buildPlayer() {
@@ -241,7 +279,7 @@ public final class PlayerActivity extends Activity {
         error.setVisibility(View.GONE);
         frame.addView(error,new FrameLayout.LayoutParams(MATCH,MATCH));
         ViewCompat.setOnApplyWindowInsetsListener(frame,(view,insets)->{
-            androidx.core.graphics.Insets cutout=insets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            androidx.core.graphics.Insets cutout=insets.getInsets(WindowInsetsCompat.Type.displayCutout()|WindowInsetsCompat.Type.statusBars());
             view.setPadding(cutout.left,cutout.top,cutout.right,cutout.bottom);
             // Reserve the navigation edge even in immersive mode. Only move the
             // controls, so the video itself still fills the screen.
@@ -254,13 +292,14 @@ public final class PlayerActivity extends Activity {
             return insets;
         });
         setContentView(frame);
-        hideSystemBars();
+        configureSystemBars();
     }
 
-    private void hideSystemBars() {
+    private void configureSystemBars() {
         WindowInsetsControllerCompat bars=WindowCompat.getInsetsController(getWindow(),getWindow().getDecorView());
-        bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-        bars.hide(WindowInsetsCompat.Type.systemBars());
+        // Keep Android’s call controls and incoming call indicator accessible.
+        bars.hide(WindowInsetsCompat.Type.navigationBars());
+        bars.show(WindowInsetsCompat.Type.statusBars());
     }
     private void problem(String message) {
         explanation.setText(message);
@@ -304,14 +343,20 @@ public final class PlayerActivity extends Activity {
         super.onPictureInPictureModeChanged(pip,config);
         video.setUseController(!pip);
         if(pip) {video.hideController();toolbar.setVisibility(View.GONE);}
-        else if(started) {hideSystemBars();video.showController();}
+        else if(started) {configureSystemBars();video.showController();}
         updateControlVisibility();
     }
     private void updateControlVisibility(){
         boolean visible=started&&!isInPictureInPictureMode()&&toolbar.getVisibility()==View.VISIBLE
                 &&error.getVisibility()!=View.VISIBLE;
         addon.controlsVisible(visible);
-        nextButton.setVisibility(visible&&next!=null?View.VISIBLE:View.GONE);
+        Source queued=queued();
+        Episode target=queued!=null?Episode.identify(queued,null):next==null?null:next.episode();
+        if(target!=null){
+            String label=getString(R.string.next_episode,target.season(),target.number());
+            nextButton.setText(queued==null?label:"Auto · "+label);
+        }
+        nextButton.setVisibility(visible&&target!=null&&Settings.enabled(this,Settings.NEXT)?View.VISIBLE:View.GONE);
     }
     @Override protected void onStart() {
         super.onStart();
@@ -327,7 +372,7 @@ public final class PlayerActivity extends Activity {
         resumed=true;
         if(!Settings.enabled(this,Settings.NEXT))clearNext();
         else findNext();
-        hideSystemBars();sync();
+        configureSystemBars();sync();
     }
     @Override protected void onPause(){
         resumed=false;
@@ -336,6 +381,7 @@ public final class PlayerActivity extends Activity {
     @Override protected void onStop() {
         PlaybackService.checkpoint();
         started=false;
+        PlaybackService.forgetNext(observer);
         addon.hide();
         video.onPause();
         video.setPlayer(null);
@@ -347,6 +393,7 @@ public final class PlayerActivity extends Activity {
         super.onSaveInstanceState(out);
         out.putString("resultKey",resultKey);
         out.putString("itemId",itemId);
+        if(firstResult!=null)out.putParcelable("firstResult",firstResult);
         if(controller!=null) out.putLong("position",controller.getCurrentPosition());
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results) {
@@ -361,43 +408,43 @@ public final class PlayerActivity extends Activity {
     private boolean returningEpisode() {
         return resultKey!=null&&source!=null&&resultKey.equals(WatchHistory.key(source));
     }
+    private boolean continuing(){
+        return resultKey!=null&&itemId!=null&&itemId.contains("|")&&source!=null;
+    }
+    private Source queued(){
+        if(closed||!owns(controller))return null;
+        int index=controller.getCurrentMediaItemIndex()+1;
+        if(index>=controller.getMediaItemCount())return null;
+        MediaItem item=controller.getMediaItemAt(index);
+        return EpisodeQueue.follows(itemId,item)?Source.from(item):null;
+    }
     private void clearNext(){
-        if(lookup!=null)lookup.cancel(true);
-        lookup=null;
+        PlaybackService.forgetNext(observer);
         next=null;
         nextButton.setVisibility(View.GONE);
     }
     private void findNext(){
-        if(controller==null||lookup!=null||source==null||opening||closed||!started||!owns(controller)
-                ||controller.getPlaybackState()!=Player.STATE_READY||controller.isCurrentMediaItemLive()
-                ||controller.isCurrentMediaItemDynamic()||!Settings.enabled(this,Settings.NEXT))return;
-        String caller=getCallingPackage();
-        boolean local=NextEpisode.download(source.uri)&&resultKey==null;
-        if(!local&&(!NextEpisode.stremio(caller)||!returningEpisode()||!Source.web(source.uri)))return;
-        Source current=source;
-        Episode episode=Episode.identify(current,PlaybackService.filename(current));
-        if(episode==null)return;
-        String expected=itemId;
-        android.content.Context app=getApplicationContext();
-        lookup=episodeWorker.submit(()->{
-            NextEpisode found=NextEpisode.find(app,current,episode,caller,Cinemeta::fetch);
-            if(found!=null&&!Thread.currentThread().isInterrupted())
-                runOnUiThread(()->nextReady(expected,found));
-        });
+        if(started&&!opening&&!closed&&owns(controller)&&Settings.enabled(this,Settings.NEXT))
+            PlaybackService.watchNext(observer);
     }
     void nextReady(String expected,NextEpisode found){
         if(isDestroyed()||closed||!expected.equals(itemId)||!owns(controller)
                 ||!Settings.enabled(this,Settings.NEXT))return;
         next=found;
-        nextButton.setText(getString(R.string.next_episode,found.episode().season(),found.episode().number()));
         updateControlVisibility();
     }
     private boolean advance(){
-        if(next==null||closed||opening||!owns(controller)||!Settings.enabled(this,Settings.NEXT)
+        if(closed||opening||!owns(controller)||!Settings.enabled(this,Settings.NEXT)
                 ||controller.getPlayerError()!=null||controller.isCurrentMediaItemLive()
                 ||controller.isCurrentMediaItemDynamic())return false;
         Player session=PlaybackService.currentPlayer();
         if(session!=null&&!owns(session))return false;
+        if(queued()!=null&&controller.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)){
+            controller.seekToNextMediaItem();
+            if(Edition.canResume())controller.play();
+            return true;
+        }
+        if(next==null)return false;
         Intent open=next.intent();
         if(next.local()){
             if(resultKey!=null||!NextEpisode.download(source.uri)
@@ -409,7 +456,7 @@ public final class PlayerActivity extends Activity {
             return true;
         }
         // Never bring another app to the front while locked, in PiP, or in the background.
-        if(!resumed||isInPictureInPictureMode()||!returningEpisode()||!NextEpisode.stremio(getCallingPackage())
+        if(!resumed||isInPictureInPictureMode()||!(returningEpisode()||continuing())||!NextEpisode.stremio(getCallingPackage())
                 ||getSystemService(KeyguardManager.class).isKeyguardLocked()
                 ||!getSystemService(PowerManager.class).isInteractive())return false;
         // Finish the original request first so the new episode cannot replace its watched result.
@@ -426,10 +473,11 @@ public final class PlayerActivity extends Activity {
         if(opening||closed||isFinishing()||isDestroyed()||!owns(controller)
                 ||controller.getPlaybackState()!=Player.STATE_ENDED||controller.getPlayerError()!=null
                 ||controller.isCurrentMediaItemLive()||controller.isCurrentMediaItemDynamic())return;
-        if(!advance()&&returningEpisode())close();
+        if(!advance()&&(returningEpisode()||continuing()))close();
     }
     private void close() {
         if(closed)return;
+        if(continuing())rememberResult();
         closed=true;
         clearNext();
         PlaybackService.checkpoint();
@@ -443,7 +491,7 @@ public final class PlayerActivity extends Activity {
             if(failed&&source!=null)position=history.restore(source).position;
             boolean finite=!failed&&!player.isCurrentMediaItemLive()&&!player.isCurrentMediaItemDynamic();
             boolean returning=returningEpisode();
-            if(resultKey==null||returning){
+            if(firstResult==null&&(resultKey==null||returning)){
                 Intent result=PlaybackResult.create(position,player.getContentDuration(),
                         player.getPlaybackState(),finite,returning);
                 if(PlaybackResult.canDeliver(this,getCallingPackage(),result))setResult(RESULT_OK,result);

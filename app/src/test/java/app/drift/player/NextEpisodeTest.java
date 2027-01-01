@@ -121,6 +121,10 @@ public class NextEpisodeTest {
         assertNotNull(target);
         assertTrue(target.local());
         assertEquals(files[1],target.intent().getData());
+        assertEquals(files[1],EpisodeQueue.find(app,source,current,CALLER).source().uri);
+        assertEquals(files[1],EpisodeQueue.find(app,video,current,null).source().uri);
+        assertNull(EpisodeQueue.find(app,source,current,"unrelated.app"));
+        assertNull(EpisodeQueue.find(app,source,current,null));
         assertTrue(queries.isEmpty());
     }
     @Test public void nextIsOnByDefaultAndOptionalAndHistoryDeletionIsGone(){

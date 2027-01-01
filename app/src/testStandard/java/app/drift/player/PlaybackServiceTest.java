@@ -150,4 +150,32 @@ public class PlaybackServiceTest {
             }
         } finally { service.destroy(); }
     }
+
+    @Test public void advancingToTheQueuedEpisodeKeepsBothAlarmDeadlines(){
+        var app=RuntimeEnvironment.getApplication();
+        shadowOf(app.getSystemService(android.app.AlarmManager.class)).setCanScheduleExactAlarms(true);
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS);
+        var timer=new IntervalTimer(app);
+        var service=Robolectric.buildService(PlaybackService.class).create();
+        try {
+            timer.start();
+            long due=timer.deadline(),checkIn=timer.checkAt();
+            Player player=service.get().onGetSession(null).getPlayer();
+            var source=new Source(Uri.parse("content://example.test/video/4"),"North Shore S01E04","video/mp4",0);
+            player.setMediaItem(source.item("root"));
+            String name="North.Shore.S01E05.mkv";
+            player.addMediaItem(new Source(Uri.parse("content://downloads/my_downloads/5"),name,"video/*",0).item("root|episode5"));
+            player.setPlayWhenReady(true);
+            player.seekToNextMediaItem();
+            shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(name,player.getCurrentMediaItem().mediaMetadata.title);
+            assertEquals(due,timer.deadline());
+            assertEquals(checkIn,timer.checkAt());
+            assertTrue(player.getPlayWhenReady());
+            assertTrue(timer.running());
+        } finally {
+            timer.stop();
+            service.destroy();
+        }
+    }
 }

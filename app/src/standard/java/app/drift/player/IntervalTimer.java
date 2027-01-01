@@ -41,7 +41,7 @@ final class IntervalTimer {
         prefs=context.getSharedPreferences("intervals",Context.MODE_PRIVATE);
         int boot=Settings.Global.getInt(context.getContentResolver(),Settings.Global.BOOT_COUNT,0);
         if(boot!=prefs.getInt("boot",-1)) {
-            prefs.edit().remove("until").remove("remaining").remove("checkAt").putInt("boot",boot).apply();
+            prefs.edit().remove("until").remove("remaining").remove("noticeSince").remove("checkAt").putInt("boot",boot).apply();
         }
     }
     void observe(SharedPreferences.OnSharedPreferenceChangeListener listener) {
@@ -137,7 +137,9 @@ final class IntervalTimer {
     }
     private void schedule(long due){
         alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,due,action(FIRE));
-        prefs.edit().putLong("until",due).remove("remaining").apply();
+        SharedPreferences.Editor edit=prefs.edit().putLong("until",due).remove("remaining");
+        if(!prefs.contains("noticeSince"))edit.putLong("noticeSince",wallTime.getAsLong());
+        edit.apply();
         post();
     }
     void pause(){
@@ -151,7 +153,7 @@ final class IntervalTimer {
     void stop(){
         alarms.cancel(action(FIRE));
         cancelCheckIn();
-        prefs.edit().remove("until").remove("remaining").apply();
+        prefs.edit().remove("until").remove("remaining").remove("noticeSince").apply();
         CountdownService.release(true);
         notifications.cancel(NOTIFICATION);
     }
@@ -205,7 +207,9 @@ final class IntervalTimer {
         Notification.Builder note=new Notification.Builder(context,CHANNEL)
                 .setSmallIcon(R.drawable.ic_timer).setColor(Ui.ACCENT)
                 .setBadgeIconType(Notification.BADGE_ICON_NONE)
-                .setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_ALARM)
+                .setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_SERVICE)
+                // Keep the start time across refreshes so this is not a new alert every interval.
+                .setWhen(prefs.getLong("noticeSince",0L))
                 .setContentIntent(openTimer()).setShowWhen(false)
                 .setContentTitle(running()?"Next timer alert":"Paused  ·  "+clock(remaining()))
                 .setContentText(ring()?"Ring + vibrate":"Vibrate only")

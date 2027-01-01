@@ -20,6 +20,7 @@ final class StreamBuffer extends DefaultLoadControl {
     private static final long NORMAL_US=DEFAULT_MAX_BUFFER_MS*1000L;
     private static final int MIB=1024*1024;
     private final Timeline.Window window=new Timeline.Window();
+    private final Timeline.Period periodInfo=new Timeline.Period();
     private final BooleanSupplier unmetered;
     private final LongSupplier clock;
     private final long extraLimit;
@@ -48,9 +49,14 @@ final class StreamBuffer extends DefaultLoadControl {
     }
 
     private boolean onDemand(Parameters p){
-        // Drift plays a single item. Never move a live window further behind the edge.
-        if(p.timeline.getWindowCount()!=1||p.mediaPeriodId.isAd()||p.targetLiveOffsetUs!=C.TIME_UNSET)return false;
-        p.timeline.getWindow(0,window);
+        if(p.timeline.isEmpty()||p.mediaPeriodId.isAd()||p.targetLiveOffsetUs!=C.TIME_UNSET)return false;
+        int index=0;
+        if(p.timeline.getWindowCount()>1){
+            int period=p.timeline.getIndexOfPeriod(p.mediaPeriodId.periodUid);
+            if(period==C.INDEX_UNSET)return false;
+            index=p.timeline.getPeriod(period,periodInfo).windowIndex;
+        }
+        p.timeline.getWindow(index,window);
         Uri uri=window.mediaItem.localConfiguration!=null?window.mediaItem.localConfiguration.uri:
                 window.mediaItem.requestMetadata.mediaUri;
         if(uri==null||window.isDynamic||window.isLive()||window.durationUs<=0)return false;

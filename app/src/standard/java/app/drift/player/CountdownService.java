@@ -45,7 +45,7 @@ public final class CountdownService extends Service {
 
     @Override public void onTaskRemoved(Intent rootIntent){
         // Swiping away Drift or Stremio must leave the same clock and controls.
-        new IntervalTimer(this).post();
+        new IntervalTimer(this).ensureNotice();
     }
 
     @Override public void onDestroy(){

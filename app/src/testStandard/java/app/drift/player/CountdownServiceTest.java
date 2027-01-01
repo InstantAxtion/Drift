@@ -27,6 +27,30 @@ public class CountdownServiceTest {
     @After public void cleanup(){timer.stop();}
 
     private Notification countdown(){return shadowOf(notices).getNotification(IntervalTimer.NOTIFICATION);}
+    @Test public void taskRemovalAvoidsRepostingAndLeavesCallNoticeAlone(){
+        timer.start();
+        var service=Robolectric.buildService(CountdownService.class).create();
+        service.get().onStartCommand(null,0,1);
+        notices.createNotificationChannel(new NotificationChannel("call","Call",NotificationManager.IMPORTANCE_HIGH));
+        notices.notify(42,new Notification.Builder(app,"call").setSmallIcon(R.drawable.ic_timer)
+                .setCategory(Notification.CATEGORY_CALL).setOngoing(true).build());
+        Notification clock=countdown();
+        assertEquals(Notification.CATEGORY_SERVICE,clock.category);
+        assertTrue(clock.when>0);
+        assertTrue((clock.flags&Notification.FLAG_ONLY_ALERT_ONCE)!=0);
+        SystemClock.sleep(5_000);
+        service.get().onTaskRemoved(new Intent());
+        assertSame(clock,countdown());
+        timer.pause();
+        timer.start();
+        assertEquals(clock.when,countdown().when);
+        SystemClock.sleep(IntervalTimer.PERIOD);
+        assertTrue(timer.fire());
+        assertEquals(clock.when,countdown().when);
+        timer.stop();
+        assertEquals(Notification.CATEGORY_CALL,shadowOf(notices).getNotification(42).category);
+        service.destroy();
+    }
     private void assertNoTimerBadge(){
         Notification notice=countdown();
         assertNotNull(notice);

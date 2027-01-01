@@ -40,6 +40,18 @@ public class ResumePlaybackTest {
     }
     @After public void destroy(){service.destroy();}
 
+    @Test public void playerLeavesAndroidStatusBarVisibleAfterReturning(){
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0)).setup()){
+            for(int i=0;i<2;i++){
+                idle();
+                var decor=screen.get().getWindow().getDecorView();
+                assertTrue(decor.getRootWindowInsets().isVisible(android.view.WindowInsets.Type.statusBars()));
+                assertEquals(0,decor.getSystemUiVisibility()&android.view.View.SYSTEM_UI_FLAG_FULLSCREEN);
+                if(i==0)screen.pause().stop().restart().start().resume().visible();
+            }
+        }
+    }
+
     @Test public void backSavesExactPositionAndNewSessionIgnoresStaleHandoff(){
         try(var first=Robolectric.buildActivity(PlayerActivity.class,episode("four",180_000)).setup()){
             idle();
@@ -261,6 +273,42 @@ public class ResumePlaybackTest {
             screen.get().onBackPressed();
             idle();
             assertNull(shadowOf(screen.get()).getResultIntent());
+        }
+    }
+
+    @Test public void followingQueueWhileStoppedKeepsFirstResultAndLatestResume(){
+        Intent open=episode("four",0).putExtra("return_result",true);
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,open).setup()){
+            idle();
+            String root=player.getCurrentMediaItem().mediaId;
+            screen.pause().stop();
+            player.stop();
+            player.seekTo(40_000);
+            for(int n=5;n<=6;n++){
+                String name="North.Shore.S01E0"+n+".mkv";
+                Source file=new Source(android.net.Uri.parse("https://cdn.test/"+name),name,"video/*",0);
+                player.addMediaItem(file.item(root+"|"+n));
+                player.seekToNextMediaItem();
+                idle();
+                assertEquals(1,player.getMediaItemCount());
+                assertEquals(name,player.getCurrentMediaItem().mediaMetadata.title);
+                assertFalse(screen.get().isFinishing());
+                assertNull(shadowOf(screen.get()).getNextStartedActivity());
+                player.seekTo(n*10_000);
+                idle();
+            }
+            screen.restart().start().resume().visible();
+            idle();
+            assertEquals(root+"|6",player.getCurrentMediaItem().mediaId);
+            screen.get().onBackPressed();
+            idle();
+            Intent result=shadowOf(screen.get()).getResultIntent();
+            assertNotNull(result);
+            assertEquals("user",result.getStringExtra("end_by"));
+            assertEquals(40_000,result.getLongExtra("extra_position",-1));
+            assertEquals(60_000,history.last().source.position);
+            assertEquals(6,Episode.parse(history.last().source.title).number());
+            assertEquals(0,player.getMediaItemCount());
         }
     }
 }

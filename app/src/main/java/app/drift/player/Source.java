@@ -73,8 +73,12 @@ final class Source {
         return new Source(uri,title,type!=null?type.toLowerCase(Locale.ROOT):"",ms);
     }
     MediaItem item(String id) {
+        return item(id,null);
+    }
+    MediaItem item(String id,String caller) {
         Bundle extras=new Bundle();
         extras.putString("drift.mime",type);
+        if(NextEpisode.stremio(caller))extras.putString("drift.caller",caller);
         MediaItem.Builder item=new MediaItem.Builder().setUri(uri).setMediaId(id)
                 .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build())
                 .setRequestMetadata(new MediaItem.RequestMetadata.Builder().setMediaUri(uri).setExtras(extras).build());

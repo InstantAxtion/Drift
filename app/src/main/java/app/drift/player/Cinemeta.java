@@ -57,7 +57,11 @@ final class Cinemeta {
     }
 
     static JSONObject fetch(String path) throws IOException,JSONException {
-        HttpURLConnection connection=(HttpURLConnection)new URL(BASE+path).openConnection();
+        return fetchPublic(new URL(BASE+path));
+    }
+
+    static JSONObject fetchPublic(URL url) throws IOException,JSONException {
+        HttpURLConnection connection=(HttpURLConnection)url.openConnection();
         connection.setConnectTimeout(4500);
         connection.setReadTimeout(6000);
         connection.setUseCaches(false);

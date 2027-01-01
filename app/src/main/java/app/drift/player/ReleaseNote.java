@@ -2,6 +2,8 @@ package app.drift.player;
 
 /** Shared releases. Each edition includes its own history, newest first. */
 record ReleaseNote(String version,String title,String description) {
+    static final ReleaseNote V2_22=new ReleaseNote("2.22","Screen-off autoplay",
+            "Play the next matching download while locked. Turn on Season pack autoplay in Settings to try the same Torrentio pack without another sign-in. The status bar stays visible for calls.");
     static final ReleaseNote V2_21=new ReleaseNote("2.21","Simpler playback",
             "Removed the TorBox connection and its saved sign-in. Choose your stream in Stremio as usual. Next episode still opens Stremio or plays a matching download.");
     static final ReleaseNote V2_20=new ReleaseNote("2.20","Library playback",

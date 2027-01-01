@@ -41,6 +41,9 @@ public final class SettingsActivity extends Activity {
         line(options);
         option(options,"M5 5L16 12L5 19ZM19 5V19","Next episode",
                 "Open in Stremio or play the next download",Settings.NEXT,true);
+        line(options);
+        option(options,"M3 6H17V16H3ZM7 20H21V10M8 9L12 11L8 13Z","Season pack autoplay",
+                "Try the same pack with the screen off",Settings.PACKS,true);
         page.addView(options,u.lp(MATCH,WRAP));
         u.gap(page,15);
         addon=Edition.settings(u,page);
@@ -92,12 +95,24 @@ public final class SettingsActivity extends Activity {
         toggle.setChecked(available&&Settings.enabled(this,key));
         toggle.setEnabled(available);
         toggle.setContentDescription(title);
-        toggle.setOnCheckedChangeListener((button,checked)->Settings.preferences(this).edit().putBoolean(key,checked).apply());
+        toggle.setOnCheckedChangeListener((button,checked)->{
+            if(Settings.PACKS.equals(key)&&checked&&!Settings.enabled(this,key)){
+                toggle.setChecked(false);
+                u.show(new android.app.AlertDialog.Builder(this).setTitle("Play from the same pack?")
+                        .setMessage("With Next episode on, Drift can check the next episode ID against Torrentio’s public list. For an exact match, it reuses the private playback link from Stremio for the same TorBox pack. No separate sign-in is needed.\n\nIf you reach your active transfer limit, Torrentio may stop or remove another TorBox transfer. Only enable this if that’s OK.")
+                        .setNegativeButton("Cancel",null).setPositiveButton("Enable",(dialog,which)->{
+                            Settings.preferences(this).edit().putBoolean(key,true).apply();
+                            toggle.setChecked(true);
+                        }));
+            }else if(Settings.enabled(this,key)!=checked){
+                Settings.preferences(this).edit().putBoolean(key,checked).apply();
+            }
+        });
         row.addView(toggle,u.lp(48,48));
         if(available) u.action(row,Color.TRANSPARENT,20,v->toggle.toggle());
         parent.addView(row,u.lp(MATCH,WRAP));
     }
     private void help() {
-        u.info("Playing with "+getString(R.string.app_name),"In Stremio, select an external player in the playback settings, or use the external player icon while watching. Choose "+getString(R.string.app_name)+" when Android asks.\n\n"+Edition.HELP+"Go Home for a floating player. Lock your phone to keep listening. Drag sideways on the timeline to seek. Back closes the video.\n\nPlay during calls lets audio mix with other apps. Your device or call app can still mute media.\n\nNext episode opens the next available episode in Stremio when a show ends on screen. Tap Next episode in the video controls to skip credits. Stremio may still ask you to pick a stream. Drift Player uses the show name or IMDb ID to check Stremio’s Cinemeta catalog. Turn off Next episode to stop these lookups.\n\nTo watch offline, tap the download arrow during playback. Direct video files can be saved. Live streams and playlists need a connection.");
+        u.info("Playing with "+getString(R.string.app_name),"In Stremio, select an external player in the playback settings, or use the external player icon while watching. Choose "+getString(R.string.app_name)+" when Android asks.\n\n"+Edition.HELP+"Go Home for a floating player. Lock your phone to keep listening. Drag sideways on the timeline to seek. Back closes the video.\n\nPlay during calls lets audio mix with other apps. Your device or call app can still mute media.\n\nNext episode checks for a matching download first. With Season pack autoplay enabled, Drift can also try the same Torrentio pack. An Auto button means the next episode can start while locked. Tap it to skip credits.\n\nOtherwise, Next episode opens the stream list in Stremio when the player is on screen. Drift uses the show name or IMDb ID to check Stremio’s Cinemeta catalog. Turn off Next episode to stop these lookups.\n\nTo watch offline, tap the download arrow during playback. Direct video files can be saved. Live streams and playlists need a connection.");
     }
 }

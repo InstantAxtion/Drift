@@ -25,6 +25,7 @@ public final class PlaybackService extends MediaSessionService {
     private ExoPlayer player;
     private final EpisodeFileHint filenames=new EpisodeFileHint();
     private WatchHistory history;
+    private EpisodeQueue queue;
     private final Handler main=new Handler(Looper.getMainLooper());
     private MediaItem tracked;
     private Source trackedSource;
@@ -42,6 +43,7 @@ public final class PlaybackService extends MediaSessionService {
     };
     private final SharedPreferences.OnSharedPreferenceChangeListener listener=(prefs,key)->{
         if(Settings.MIX.equals(key)) applyAudioPolicy();
+        if(Settings.NEXT.equals(key)||Settings.PACKS.equals(key))queue.settingsChanged();
     };
 
     @Override public void onCreate() {
@@ -57,6 +59,7 @@ public final class PlaybackService extends MediaSessionService {
                 .setSeekBackIncrementMs(10000)
                 .setSeekForwardIncrementMs(10000)
                 .build();
+        queue=new EpisodeQueue(this,player,history,filenames,EpisodeQueue::find);
         player.addListener(progress);
         power=new PlaybackPower(this,player,visiblePlayers>0);
         applyAudioPolicy();
@@ -79,6 +82,15 @@ public final class PlaybackService extends MediaSessionService {
         active=this;
     }
     static boolean hasVideo(){return active!=null&&active.player.getCurrentMediaItem()!=null;}
+    static Intent originalResult(String id,String key){
+        return active==null?null:active.queue.result(id,key);
+    }
+    static void watchNext(EpisodeQueue.Observer observer){
+        if(active!=null)active.queue.observe(observer);
+    }
+    static void forgetNext(EpisodeQueue.Observer observer){
+        if(active!=null)active.queue.forget(observer);
+    }
     static String filename(Source source){
         return active==null?null:active.filenames.forUri(source.uri);
     }
@@ -142,6 +154,7 @@ public final class PlaybackService extends MediaSessionService {
         save(false);
         main.removeCallbacks(tick);
         player.removeListener(progress);
+        queue.release();
         power.release(this);
         if(active==this)active=null;
         Settings.preferences(this).unregisterOnSharedPreferenceChangeListener(listener);

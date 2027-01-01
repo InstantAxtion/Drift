@@ -100,7 +100,7 @@ public final class TimerActivity extends Activity {
         if(request==TimerControls.NOTIFICATIONS)controls.start();
     }
     @Override protected void onStart(){super.onStart();timerDisplay.start();}
-    @Override protected void onResume(){super.onResume();controls.refreshOptions();controls.timer.post();}
+    @Override protected void onResume(){super.onResume();controls.refreshOptions();controls.timer.ensureNotice();}
     @Override protected void onStop(){
         timerDisplay.stop();
         controls.timer.ensureNotice();

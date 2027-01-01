@@ -19,7 +19,7 @@ record NextEpisode(Episode episode,Intent intent,boolean local) {
 
     static NextEpisode find(Context app,Source source,Episode current,String caller,Cinemeta.Fetch catalog){
         try {
-            if(download(source.uri))return offline(app,source.uri,current);
+            if(download(source.uri))return downloadedAfter(app,source.uri,current,caller);
             if(!stremio(caller)||!Source.web(source.uri))return null;
             Episode next=Cinemeta.next(current,catalog,Instant.now());
             if(next==null)return null;
@@ -34,10 +34,12 @@ record NextEpisode(Episode episode,Intent intent,boolean local) {
         }
     }
 
-    private static NextEpisode offline(Context app,Uri currentUri,Episode current){
+    static NextEpisode downloadedAfter(Context app,Uri currentUri,Episode current,String caller){
+        boolean fromStream=Source.web(currentUri)&&stremio(caller);
+        if(!fromStream&&!download(currentUri))return null;
         DownloadManager manager=app.getSystemService(DownloadManager.class);
         DownloadManager.Query query=new DownloadManager.Query().setFilterByStatus(DownloadManager.STATUS_SUCCESSFUL);
-        boolean owned=false;
+        boolean owned=fromStream;
         NextEpisode match=null;
         try(Cursor rows=manager.query(query)){
             if(rows==null)return null;
@@ -57,7 +59,7 @@ record NextEpisode(Episode episode,Intent intent,boolean local) {
                     match=new NextEpisode(candidate,Source.open(app,file,name),true);
                 }
             }
-        }
+        } catch(RuntimeException unavailable){return null;}
         return owned?match:null;
     }
 }

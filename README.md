@@ -30,7 +30,7 @@ Drift Player starts work after Stremio hands over the stream. If a connection st
 
 ## Watched episodes in Stremio
 
-Start the episode **from Stremio** and choose either edition as the external player. When a video finishes, Drift Player closes the player and sends Stremio a completion result. This also works if the player is in picture-in-picture or the screen is off and playback is still running. Stremio may process the result when you return to it.
+Start the episode **from Stremio** and choose either edition as the external player. When playback ends, Drift Player closes the player and sends Stremio a result for the episode it opened. If Drift played several episodes automatically, Stremio can only receive the first episode’s result. Later episodes may still need a manual watched checkmark. This also works if the player is in picture-in-picture or the screen is off and playback is still running. Stremio may process the result when you return to it.
 
 To skip the credits, use the player's **Back** arrow or Android Back after reaching 90% of a video with a known duration. Drift Player reports completion on exit. Reaching 90% by itself never interrupts the video. Stremio controls the watched checkmark and stream selection.
 
@@ -40,15 +40,23 @@ The result belongs to the original Android playback request. Opening a downloade
 
 ## Next episode
 
-Version 2.21 removes the separate TorBox connection and clears its saved sign-in on this device. You can still select TorBox streams in Stremio. If the last video came from the old automatic queue, select that episode again in Stremio to resume from its saved position when Drift recognizes the file.
+Leave **Settings → Playback → Next episode** and **Screen-off playback** on. Play an episode from Stremio and tap the video to see the controls.
 
-**Settings → Playback → Next episode** is on by default in both editions. When a recognized episode from Stremio finishes with the player on screen, Drift Player returns the watched result and opens the next episode’s stream list in Stremio. Stremio sends the external player one video at a time, so you may still need to pick a stream. Tap the video and choose **Next episode** to skip credits when a match is available. Back and Close always exit.
+- **Auto · Next episode** means Drift has queued a playable file. It can continue while the phone is locked or the video is in picture-in-picture. Tap the button to skip the credits.
+- **Next episode** without Auto opens the next episode’s stream list in Stremio. Drift can do that automatically when the video ends with the player on screen and the phone unlocked. It never opens another app over the lock screen.
+- **Back** closes playback.
 
-Drift Player looks for season and episode numbers in names like `North Shore S01E04.mkv` or `North Shore 1x04`, including the filename a streaming server returns. It can also recognize a Stremio episode ID. It looks up the show name or IMDb ID using Stremio’s public Cinemeta catalog. It sends no stream links, credentials or playback positions to Cinemeta. Turning off Next episode disables these lookups. Movies, ambiguous titles, missing or unaired episodes and unavailable metadata leave the usual exit behavior in place.
+Drift checks this edition’s completed **Downloads** first. Save consecutive episodes using names like `North Shore S01E04.mkv` and `North Shore S01E05.mkv`. A single exact match for the same series, year and season works from either a recognized Stremio stream or another Drift download. Starting from Downloads needs no network lookup.
 
-When the screen is locked, the app is in the background or the video is in picture-in-picture, playback completion still returns to Stremio without opening another app over what you’re doing.
+### Optional season pack autoplay
 
-For offline playback, open an episode from **Downloads**. If the same edition has downloaded the following episode of that season, Drift Player plays it directly. Keep series, season and episode numbers in the filenames. No catalog lookup is needed for downloads.
+Stremio for Android sends a single video link. It does not hand off your add-on settings or a playlist. You can turn on **Settings → Playback → Season pack autoplay** in either edition. It is off by default and requires no separate TorBox connection.
+
+**Transfer limit warning** — When your TorBox account is at its active transfer limit, Torrentio may stop or remove another transfer. Only enable this option if that is acceptable.
+
+For a supported Torrentio TorBox link, Drift checks the next episode ID against Torrentio’s public list. It will only use the same provider and pack with a matching filename and a verified file index. The private portion of your playback URL stays on the original playback route. Direct CDN links, individual episode releases, missing metadata, blocked sites and expired links can prevent autoplay.
+
+Drift uses the show name or IMDb ID to check Stremio’s public Cinemeta catalog. It sends no stream links, credentials or playback positions to Cinemeta or to the public episode search. Turn off **Next episode** to stop these searches and clear any queued video without stopping the current episode.
 
 ## Continue watching
 
@@ -87,6 +95,8 @@ Connect your earbuds, set a comfortable **media volume**, then open **Timer only
 Drift Player Timer requests maximum vibration amplitude. Sound uses Android’s media route to avoid mirroring alarms to the speaker. The app prefers connected Bluetooth audio. If no Bluetooth output is detected, the normal media output, including the phone speaker, can play the alert. If Android reports a Bluetooth connection but routes audio to the speaker, the app mutes the conflicting output.
 
 ### Alerts on calls
+
+The Android status bar stays visible over the player so you can get back to a call. The countdown uses a quiet, ongoing notification and keeps its start time across updates. Drift does not dismiss Phone app notifications. Android controls whether a call appears as a banner, a chip or a notification in the shade.
 
 **Vibrate only** stays silent. In **Ring + vibrate**, the regular ring and spoken check-in both follow the same rules.
 
