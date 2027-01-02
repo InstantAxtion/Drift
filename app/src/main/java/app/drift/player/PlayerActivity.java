@@ -50,8 +50,14 @@ public final class PlayerActivity extends Activity {
     private TextView nextButton;
     private TextView fitButton;
     private boolean fullscreen,fill;
-    private int priorOrientation=ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
     private boolean resumed;
+    private boolean heldSideways;
+    private OrientationEventListener rotation;
+    private final Runnable exitOnPortrait=()->{
+        if(rotation!=null&&fullscreen&&resumed&&!closed&&!isFinishing()&&!isInPictureInPictureMode())
+            setFullscreen(false);
+    };
+    private int priorOrientation=ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
     private PlaybackOverlay overlay;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final Runnable chapters=this::updateChapter;
@@ -126,6 +132,7 @@ public final class PlayerActivity extends Activity {
         canPip=getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
         if(state!=null){
             fullscreen=state.getBoolean("fullscreen");
+            heldSideways=state.getBoolean("heldSideways");
             fill=state.getBoolean("fill");
             priorOrientation=state.getInt("priorOrientation",priorOrientation);
         }
@@ -384,12 +391,43 @@ public final class PlayerActivity extends Activity {
         if(enabled==fullscreen)return;
         if(enabled)priorOrientation=getRequestedOrientation();
         fullscreen=enabled;
+        heldSideways=false;
         fill=enabled;
         video.setFullscreenButtonState(enabled);
         resize(isInPictureInPictureMode());
+        watchRotation(!isInPictureInPictureMode());
         setRequestedOrientation(enabled?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:priorOrientation);
         updateControlVisibility();
         configureSystemBars();
+    }
+    private void watchRotation(boolean inPlayer){
+        if(!inPlayer||!fullscreen||!resumed){
+            if(rotation!=null)rotation.disable();
+            rotation=null;
+            ui.removeCallbacks(exitOnPortrait);
+            return;
+        }
+        if(rotation!=null)return;
+        // The full-screen orientation request pins the window to landscape.
+        // Read the phone's physical angle, even with Android auto-rotate off.
+        Display.Mode mode=getWindowManager().getDefaultDisplay().getMode();
+        int offset=mode.getPhysicalWidth()>mode.getPhysicalHeight()?90:0;
+        rotation=new OrientationEventListener(this,android.hardware.SensorManager.SENSOR_DELAY_NORMAL){
+            private boolean pending;
+            @Override public void onOrientationChanged(int angle){
+                if(rotation!=this)return;
+                int fromHorizontal=Math.abs((angle+offset)%180-90);
+                // Tapping Full screen while upright must give the user time
+                // to turn the phone. Flat and diagonal positions don't count.
+                if(angle!=ORIENTATION_UNKNOWN&&fromHorizontal<=30)heldSideways=true;
+                boolean portrait=angle!=ORIENTATION_UNKNOWN&&heldSideways&&fromHorizontal>=60;
+                if(portrait==pending)return;
+                pending=portrait;
+                if(portrait)ui.postDelayed(exitOnPortrait,300);
+                else ui.removeCallbacks(exitOnPortrait);
+            }
+        };
+        if(rotation.canDetectOrientation())rotation.enable();
     }
     private void resize(boolean pip){
         // A uniform crop keeps circles round, even on tall phones. Always fit
@@ -523,6 +561,7 @@ public final class PlayerActivity extends Activity {
     }
     @Override public void onPictureInPictureModeChanged(boolean pip, Configuration config) {
         super.onPictureInPictureModeChanged(pip,config);
+        watchRotation(!pip);
         resize(pip);
         video.setKeepContentOnPlayerReset(pip);
         video.setUseController(!pip);
@@ -560,6 +599,7 @@ public final class PlayerActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         resumed=true;
+        watchRotation(!isInPictureInPictureMode());
         if(!Settings.enabled(this,Settings.NEXT))clearNext();
         else findNext();
         registerWindow();
@@ -581,6 +621,7 @@ public final class PlayerActivity extends Activity {
     }
     @Override protected void onPause(){
         resumed=false;
+        watchRotation(false);
         if(owns(controller))PlaybackService.countdownWindow(false);
         super.onPause();
     }
@@ -599,6 +640,7 @@ public final class PlayerActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putBoolean("fullscreen",fullscreen);
+        out.putBoolean("heldSideways",heldSideways);
         out.putBoolean("fill",fill);
         out.putInt("priorOrientation",priorOrientation);
         out.putString("resultKey",resultKey);
@@ -793,6 +835,7 @@ public final class PlayerActivity extends Activity {
         return nativeNext;
     }
     @Override protected void onDestroy() {
+        watchRotation(false);
         PlaybackService.observeChapters(chapters,false);
         if(originalWindow.get()==this)originalWindow.clear();
         clearNext();

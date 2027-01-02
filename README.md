@@ -16,7 +16,7 @@ You can install both. Each has its own history, preferences and update connectio
 3. Go Home for picture-in-picture on supported phones. You can also tap the small window icon in the player. To enable the Android permission, look under **Settings → Apps → Special app access → Picture-in-picture** and select your edition.
 4. Lock the phone to keep listening. Android media controls let you pause and resume. Back or the back arrow closes playback. If the stream comes from Stremio’s local server, leave Stremio running.
 
-Tap **Full screen** to rotate into landscape and fill the display. The picture keeps its proportions, so the edges may be cropped. Tap **Fit video** to see the whole picture or **Fill screen** to return to the crop. Picture-in-picture always shows the complete frame.
+Tap **Full screen** to rotate into landscape and fill the display. Once you’ve held the phone sideways, turn it upright to leave full screen automatically. You can also tap the full-screen button again. The picture keeps its proportions, so the edges may be cropped. Tap **Fit video** to see the whole picture or **Fill screen** to return to the crop. Picture-in-picture always shows the complete frame.
 
 To seek, drag sideways on the timeline. A tap or a swipe up toward the Android navigation controls leaves your position alone. The ten-second skip buttons still work. **Control feedback** adds a short animation and light haptic feedback to playback actions where supported. A brief **Resumed at** message confirms the restored position.
 

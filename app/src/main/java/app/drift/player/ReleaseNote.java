@@ -2,6 +2,8 @@ package app.drift.player;
 
 /** Shared releases. Each edition includes its own history, newest first. */
 record ReleaseNote(String version,String title,String description) {
+    static final ReleaseNote V2_26=new ReleaseNote("2.26","Turn upright to exit full screen",
+            "After watching in landscape, turn your phone upright to leave full screen automatically. Your video keeps playing from the same spot.");
     static final ReleaseNote V2_25=new ReleaseNote("2.25","Smoother playback",
             "Drift adapts to slow connections and retries interrupted streams. Full screen now fills the display. Tap Fit video to see the edges. See where you resumed, skip labeled intros and credits and choose Play now or Cancel before the next episode. Drift confirms when it sends a watched result to Stremio. Settings includes battery saver and control feedback.");
     static final ReleaseNote V2_24=new ReleaseNote("2.24","Watched at 90%",

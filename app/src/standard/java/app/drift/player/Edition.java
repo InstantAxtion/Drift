@@ -9,6 +9,7 @@ final class Edition {
     static final String HEADLINE="Player + timer";
     static ReleaseNote[] changes(){
         return new ReleaseNote[]{
+            ReleaseNote.V2_26,
             ReleaseNote.V2_25,
             ReleaseNote.V2_24,
             ReleaseNote.V2_23,

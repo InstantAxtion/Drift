@@ -2,6 +2,8 @@ package app.drift.player;
 
 import android.app.Application;
 import android.content.*;
+import android.hardware.Sensor;
+import android.hardware.SensorManager;
 import android.net.Uri;
 import android.os.Looper;
 import androidx.media3.common.Player;
@@ -12,6 +14,8 @@ import org.junit.runner.RunWith;
 import org.robolectric.*;
 import org.robolectric.android.controller.ServiceController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowSensor;
+import org.robolectric.shadows.ShadowSensorManager;
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -229,6 +233,84 @@ public class ResumePlaybackTest {
     private void measureVideo(android.view.View content){
         content.measure(android.view.View.MeasureSpec.makeMeasureSpec(2400,android.view.View.MeasureSpec.EXACTLY),
                 android.view.View.MeasureSpec.makeMeasureSpec(1080,android.view.View.MeasureSpec.EXACTLY));
+    }
+    private void tilt(ShadowSensorManager sensors,float x,float y,float z){
+        var event=ShadowSensorManager.createSensorEvent(3,Sensor.TYPE_ACCELEROMETER);
+        event.values[0]=x;
+        event.values[1]=y;
+        event.values[2]=z;
+        sensors.sendSensorEventToListeners(event);
+    }
+    private void elapse(long ms){
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms));
+    }
+    @Test public void turningUprightFromEitherSideExitsFullScreenWithoutReloading(){
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0)).setup()){
+            idle();
+            var activity=screen.get();
+            var sensors=shadowOf(activity.getSystemService(SensorManager.class));
+            sensors.addSensor(ShadowSensor.newInstance(Sensor.TYPE_ACCELEROMETER));
+            var full=activity.findViewById(androidx.media3.ui.R.id.exo_fullscreen);
+            androidx.media3.ui.AspectRatioFrameLayout content=activity.findViewById(androidx.media3.ui.R.id.exo_content_frame);
+            int original=activity.getRequestedOrientation();
+            int landscape=android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+            int baseline=sensors.getListeners().size();
+            player.seekTo(123456);
+            idle();
+            String mediaId=player.getCurrentMediaItem().mediaId;
+            for(float side:new float[]{9.8f,-9.8f}){
+                assertTrue(full.performClick());
+                assertEquals(baseline+1,sensors.getListeners().size());
+                tilt(sensors,0,9.8f,0);
+                elapse(600);
+                assertEquals(landscape,activity.getRequestedOrientation());
+                tilt(sensors,side,0,0);
+                tilt(sensors,0,9.8f,0);
+                elapse(150);
+                tilt(sensors,7,7,0);
+                elapse(400);
+                assertEquals(landscape,activity.getRequestedOrientation());
+                tilt(sensors,0,0,9.8f);
+                elapse(400);
+                assertEquals(landscape,activity.getRequestedOrientation());
+                tilt(sensors,0,9.8f,0);
+                elapse(350);
+                assertEquals(original,activity.getRequestedOrientation());
+                assertEquals(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,content.getResizeMode());
+                assertEquals(baseline,sensors.getListeners().size());
+                assertEquals(mediaId,player.getCurrentMediaItem().mediaId);
+                assertEquals(123456,player.getCurrentPosition());
+                assertTrue(player.getPlayWhenReady());
+                assertFalse(activity.isFinishing());
+            }
+        }
+    }
+    @Test public void portraitExitIsCancelledInPipAndWhilePaused(){
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0)).setup()){
+            idle();
+            var activity=screen.get();
+            var sensors=shadowOf(activity.getSystemService(SensorManager.class));
+            sensors.addSensor(ShadowSensor.newInstance(Sensor.TYPE_ACCELEROMETER));
+            int baseline=sensors.getListeners().size();
+            var full=activity.findViewById(androidx.media3.ui.R.id.exo_fullscreen);
+            assertTrue(full.performClick());
+            tilt(sensors,9.8f,0,0);
+            tilt(sensors,0,9.8f,0);
+            activity.onPictureInPictureModeChanged(true,app.getResources().getConfiguration());
+            assertEquals(baseline,sensors.getListeners().size());
+            elapse(400);
+            activity.onPictureInPictureModeChanged(false,app.getResources().getConfiguration());
+            assertEquals(baseline+1,sensors.getListeners().size());
+            tilt(sensors,0,9.8f,0);
+            screen.pause();
+            elapse(400);
+            assertEquals(baseline,sensors.getListeners().size());
+            assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,activity.getRequestedOrientation());
+            screen.resume();
+            assertTrue(full.performClick());
+            assertEquals(baseline,sensors.getListeners().size());
+            assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,activity.getRequestedOrientation());
+        }
     }
 
     @Test public void backSavesExactPositionAndNewSessionIgnoresStaleHandoff(){
