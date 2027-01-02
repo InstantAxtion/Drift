@@ -16,15 +16,21 @@ You can install both. Each has its own history, preferences and update connectio
 3. Go Home for picture-in-picture on supported phones. You can also tap the small window icon in the player. To enable the Android permission, look under **Settings → Apps → Special app access → Picture-in-picture** and select your edition.
 4. Lock the phone to keep listening. Android media controls let you pause and resume. Back or the back arrow closes playback. If the stream comes from Stremio’s local server, leave Stremio running.
 
-To seek, drag sideways on the timeline. A tap or a swipe up toward the Android navigation controls leaves your position alone. The ten-second skip buttons still work.
+Tap **Full screen** to rotate into landscape and fill the display. The picture keeps its proportions, so the edges may be cropped. Tap **Fit video** to see the whole picture or **Fill screen** to return to the crop. Picture-in-picture always shows the complete frame.
 
-Open the **Settings** gear for playback, help and app updates. The playback switches start enabled. **Play during calls** allows audio to mix with other apps and keeps Drift Player from pausing itself on audio focus loss. The phone, a Bluetooth headset, or the call app can still mute or interrupt media. Headphone disconnection pauses playback to avoid unexpected speaker audio.
+To seek, drag sideways on the timeline. A tap or a swipe up toward the Android navigation controls leaves your position alone. The ten-second skip buttons still work. **Control feedback** adds a short animation and light haptic feedback to playback actions where supported. A brief **Resumed at** message confirms the restored position.
+
+**Skip intro** and **Skip credits** appear on seekable videos with recognized chapter names and times in the first MiB of MKV or MP4 metadata. Drift reads the existing stream and makes no additional requests for these markers. If another chapter follows the credits, skipping stops at that chapter.
+
+Open the **Settings** gear for playback, help and app updates. Battery saver and Season pack autoplay start off. The other playback switches start on. **Play during calls** allows audio to mix with other apps and keeps Drift Player from pausing itself on audio focus loss. The phone, a Bluetooth headset, or the call app can still mute or interrupt media. Headphone disconnection pauses playback to avoid unexpected speaker audio.
 
 ## Smoother streaming
 
-Both editions adjust buffering automatically for on-demand videos with a known length. Drift Player can start with half a second of video when data is arriving quickly. Slower streams keep the usual one-second target. After a stall, Drift Player aims to collect 3.5 seconds before resuming to reduce repeated interruptions.
+Both editions adjust buffering automatically for on-demand videos with a known length. Drift Player can start with half a second of video when data is arriving quickly. Slower streams keep the usual one-second target. After a stall, Drift Player aims to collect 3.5 seconds before resuming. If playback stalls again within a minute, the target grows to 5 seconds and then 7 seconds. This trades longer individual waits for fewer stops. A stable minute resets the target.
 
-On an unmetered connection, Drift Player can read up to about 90 seconds ahead when memory allows. Metered connections and low-RAM phones keep the usual 50-second target. Reading ahead can use more data if you leave early. No extra copy of the video is saved on disk. Live streams and local files keep the original buffering rules.
+For adaptive HLS and DASH sources, Drift leaves bandwidth available for fluctuations, drops quality early when delivery slows and waits for the buffer to recover before upgrading. For an interrupted HTTP transfer, the player can retry up to eight times and continue from the missing bytes on servers that support ranges. Expired links may still need to be reopened in Stremio.
+
+On an unmetered connection, Drift Player can read up to about 90 seconds ahead when memory allows. A consistently fast stream can stop around 65 seconds. Metered connections and low-RAM phones keep the usual 50-second target. Reading ahead can use more data if you leave early. No extra copy of the video is saved on disk. Live streams and local files keep the original buffering rules.
 
 Drift Player starts work after Stremio hands over the stream. If a connection stays slower than the video requires, a smaller file or lower bitrate can help. See the [streaming test results](performance/README.md) for measured startup times and simulated slowdowns.
 
@@ -32,7 +38,7 @@ Drift Player starts work after Stremio hands over the stream. If a connection st
 
 Start the episode **from Stremio** and choose either edition as the external player. When playback ends, Drift Player closes the player and sends Stremio a result for the episode it opened. If Drift played several episodes automatically, Stremio can only receive the first episode’s result. Later episodes may still need a manual watched checkmark. This also works if the player is in picture-in-picture or the screen is off and playback is still running. Stremio may process the result when you return to it.
 
-Drift reports completion at the end of a video or when you leave a ready, finite Stremio video at **90%** of its runtime or later. This applies to **Next episode** and Back. Passing that point never interrupts playback. If you return through the notification while the original Stremio window is still running, Drift routes the result through that window. Stremio controls the watched checkmark and stream selection.
+Drift reports completion at the end of a video or when you leave a ready, finite Stremio video at **90%** of its runtime or later. This applies to **Next episode** and Back. Passing that point never interrupts playback. If you return through the notification while the original Stremio window is still running, Drift routes the result through that window. The **Watched result sent to Stremio** message confirms that Drift returned the Android result. Stremio controls the watched checkmark and stream selection.
 
 An earlier exit saves your place in Drift Player. The player ordinarily sends the position and duration to the caller as well. Stremio for Android 2.3.2 can mistake a partial result for a watched episode. When the player identifies that version it keeps partial progress locally instead. Start the same episode from Stremio again to resume and report completion.
 
@@ -44,7 +50,8 @@ Leave **Settings → Playback → Next episode** and **Screen-off playback** on.
 
 - **Auto · Next episode** means Drift has queued a playable file. It can continue while the phone is locked or the video is in picture-in-picture. Tap the button to skip the credits.
 - **Next episode** without Auto sends you back to Stremio. Stremio for Android 2.3.2 handles a completed result by marking the episode watched and checking for the next episode. Drift lets that happen without sending a competing link. For other handoffs, Drift asks Stremio to play the specific next episode. You may still need to select a stream. Drift never opens another app over the lock screen.
-- **Back** closes playback.
+- When a next episode is available on screen, **Play now** skips the 10-second wait. **Cancel** or Back dismisses the prompt. Turn off **Up next countdown** in Settings for immediate playback. Queued episodes can still continue immediately with the phone locked or in picture-in-picture.
+- **Back** outside the prompt closes playback.
 
 Drift checks this edition’s completed **Downloads** first. Save consecutive episodes using names like `North Shore S01E04.mkv` and `North Shore S01E05.mkv`. A single exact match for the same series, year and season works from either a recognized Stremio stream or another Drift download. Starting from Downloads needs no network lookup.
 
@@ -62,7 +69,7 @@ Drift uses the show name or IMDb ID to check Stremio’s public Cinemeta catalog
 
 After playing an episode, return to the player’s home screen and tap **Resume**. The card shows the most recent unfinished video and its position. It reconnects to a running player, or reopens the saved link when playback has closed. **Open Stremio** is still available for choosing a different video.
 
-Drift Player saves your position every two seconds during playback and when you seek, pause, close a video or leave the player. It keeps the last 50 unfinished positions and the most recent replay link in private storage on this phone. These local bookmarks help Resume work even when Stremio supplies an older position. They are separate from the watched list in your Stremio account. Removing the old Clear watch history button leaves both sets of data intact. The timer runs independently.
+By default, Drift Player saves your position every two seconds during playback and when you seek, pause, close a video or leave the player. It keeps the last 50 unfinished positions and the most recent replay link in private storage on this phone. These local bookmarks help Resume work even when Stremio supplies an older position. They are separate from the watched list in your Stremio account. Removing the old Clear watch history button leaves both sets of data intact. The timer runs independently.
 
 When Stremio sends an older timestamp for an episode the player recognizes, the player uses the locally saved position. The first handoff after upgrading can only use the position supplied by Stremio. Versions 2.3 and earlier did not keep local watch history.
 
@@ -72,7 +79,7 @@ A provider may expire a stream link, a local Stremio server may stop, or Android
 
 For seekable videos with playable audio, Drift Player turns off the video track when the player is hidden or the phone screen is off. It restores the picture when you return. Visible picture-in-picture keeps the video track. Live, unseekable and silent videos keep their existing tracks. Android can use hardware audio offload where supported. Local files use the local playback wake mode.
 
-The live position updates every two seconds in a small private file. Drift Player saves a full bookmark on events such as pause, seek and close. Hidden timer controls stop refreshing while Android continues to deliver reminders and show the countdown.
+The optional **Battery saver** setting prefers up to 720p when multiple video tracks are available, limits read-ahead to about 50 seconds and changes the background position update interval from two seconds to six seconds. Drift Player saves a full bookmark on events such as pause, seek and close. Hidden timer controls stop refreshing while Android continues to deliver reminders and show the countdown.
 
 ## Use the repeating timer in Drift Player Timer
 

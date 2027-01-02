@@ -4,12 +4,13 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 final class Settings {
+    static final String SAVER="batterySaver", COUNTDOWN="nextCountdown", TOUCH="controlFeedback";
     static final String BACKGROUND="background", PIP="pip", MIX="mix", NEXT="nextEpisode", PACKS="samePack";
     static SharedPreferences preferences(Context context) {
         return context.getSharedPreferences("playback", Context.MODE_PRIVATE);
     }
     static boolean enabled(Context context,String key) {
-        return preferences(context).getBoolean(key,!PACKS.equals(key));
+        return preferences(context).getBoolean(key,!PACKS.equals(key)&&!SAVER.equals(key));
     }
 
     // Run on replacement and on first use if Android skipped the replacement broadcast.

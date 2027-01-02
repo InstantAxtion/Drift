@@ -71,7 +71,10 @@ public class HandoffTest {
         try(var settings=Robolectric.buildActivity(SettingsActivity.class).setup()){
             SettingsActivity screen=settings.get();
             View root=screen.getWindow().getDecorView();
-            assertEquals(5,findSwitches(root).size());
+            assertEquals(8,findSwitches(root).size());
+            assertTrue(Settings.enabled(screen,Settings.COUNTDOWN));
+            assertTrue(Settings.enabled(screen,Settings.TOUCH));
+            assertFalse(Settings.enabled(screen,Settings.SAVER));
             assertFalse(Settings.enabled(screen,Settings.PACKS));
             assertTrue(Settings.enabled(screen,Settings.BACKGROUND));
             assertTrue(Settings.enabled(screen,Settings.PIP));

@@ -12,6 +12,9 @@ import androidx.media3.common.Player;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.SeekParameters;
+import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection;
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
@@ -27,6 +30,13 @@ public final class PlaybackService extends MediaSessionService {
     private WatchHistory history;
     private EpisodeQueue queue;
     private final Handler main=new Handler(Looper.getMainLooper());
+    private Runnable chapterObserver;
+    private final ChapterIndex chapters=new ChapterIndex(()->main.post(()->{
+        if(chapterObserver!=null)chapterObserver.run();
+    }));
+    private StreamBuffer buffer;
+    private boolean saver;
+    private boolean foregroundCountdown;
     private MediaItem tracked;
     private Source trackedSource;
     private final Runnable tick=()->save(false,true);
@@ -37,6 +47,7 @@ public final class PlaybackService extends MediaSessionService {
             if(reason==Player.DISCONTINUITY_REASON_SEEK)save(true);
         }
         @Override public void onEvents(Player ignored,Player.Events events){
+            if(events.containsAny(Player.EVENT_TIMELINE_CHANGED,Player.EVENT_MEDIA_ITEM_TRANSITION))applyCountdown();
             if(events.containsAny(Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_PLAY_WHEN_READY_CHANGED,
                     Player.EVENT_PLAYBACK_STATE_CHANGED,Player.EVENT_MEDIA_ITEM_TRANSITION))save(false);
         }
@@ -44,15 +55,26 @@ public final class PlaybackService extends MediaSessionService {
     private final SharedPreferences.OnSharedPreferenceChangeListener listener=(prefs,key)->{
         if(Settings.MIX.equals(key)) applyAudioPolicy();
         if(Settings.NEXT.equals(key)||Settings.PACKS.equals(key))queue.settingsChanged();
+        if(Settings.SAVER.equals(key))applySaver();
+        if(Settings.COUNTDOWN.equals(key)||Settings.NEXT.equals(key))applyCountdown();
     };
 
     @Override public void onCreate() {
         super.onCreate();
         history=new WatchHistory(this);
+        buffer=StreamBuffer.create(this);
+        var upstream=new androidx.media3.datasource.DefaultDataSource.Factory(this).setTransferListener(filenames);
+        var media=new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
+                ()->new StreamReader(upstream.createDataSource(),chapters))
+                .setLoadErrorHandlingPolicy(new StreamRecovery());
         player=new ExoPlayer.Builder(this,new DefaultRenderersFactory(this).setEnableDecoderFallback(true))
-                .setMediaSourceFactory(new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
-                        new androidx.media3.datasource.DefaultDataSource.Factory(this).setTransferListener(filenames)))
-                .setLoadControl(StreamBuffer.create(this))
+                .setMediaSourceFactory(media)
+                // Switch down earlier on a slowdown, and require a stable reserve
+                // before moving back up. These choices only affect adaptive media.
+                .setTrackSelector(new DefaultTrackSelector(this,adaptiveTracks()))
+                .setBandwidthMeter(new DefaultBandwidthMeter.Builder(this).setSlidingWindowMaxWeight(1300)
+                        .setInitialBitrateEstimate(1_500_000L).setResetOnNetworkTypeChange(true).build())
+                .setLoadControl(buffer)
                 .setSeekParameters(SeekParameters.EXACT)
                 .setWakeMode(C.WAKE_MODE_LOCAL)
                 .setHandleAudioBecomingNoisy(true)
@@ -62,6 +84,7 @@ public final class PlaybackService extends MediaSessionService {
         queue=new EpisodeQueue(this,player,history,filenames,EpisodeQueue::find);
         player.addListener(progress);
         power=new PlaybackPower(this,player,visiblePlayers>0);
+        applySaver();
         applyAudioPolicy();
         Settings.preferences(this).registerOnSharedPreferenceChangeListener(listener);
         Intent show=new Intent(this,PlayerActivity.class).setAction(PlayerActivity.RESUME)
@@ -81,7 +104,31 @@ public final class PlaybackService extends MediaSessionService {
                 }).build();
         active=this;
     }
+    static AdaptiveTrackSelection.Factory adaptiveTracks(){
+        return new AdaptiveTrackSelection.Factory(15_000,40_000,30_000,0.65f);
+    }
     static boolean hasVideo(){return active!=null&&active.player.getCurrentMediaItem()!=null;}
+    static void countdownWindow(boolean visible){
+        if(active==null)return;
+        active.foregroundCountdown=visible;
+        active.applyCountdown();
+    }
+    private void applyCountdown(){
+        boolean hold=foregroundCountdown&&player.hasNextMediaItem()
+                &&Settings.enabled(this,Settings.COUNTDOWN)&&Settings.enabled(this,Settings.NEXT);
+        if(player.getPauseAtEndOfMediaItems()!=hold)player.setPauseAtEndOfMediaItems(hold);
+    }
+    private void applySaver(){
+        saver=Settings.enabled(this,Settings.SAVER);
+        buffer.setSaver(saver);
+        player.setTrackSelectionParameters(PlaybackPower.saverParameters(player.getTrackSelectionParameters(),saver));
+    }
+    static java.util.List<ChapterIndex.Cue> chapters(Source source){
+        return active==null||source==null?java.util.Collections.emptyList():active.chapters.get(source.uri);
+    }
+    static void observeChapters(Runnable callback,boolean start){
+        if(active!=null&&(start||active.chapterObserver==callback))active.chapterObserver=start?callback:null;
+    }
     static Intent originalResult(String id,String key){
         return active==null?null:active.queue.result(id,key);
     }
@@ -133,7 +180,7 @@ public final class PlaybackService extends MediaSessionService {
             if(periodic)history.playing(source,player.getContentPosition(),player.getContentDuration());
             else history.save(source,player.getContentPosition(),player.getContentDuration());
         }
-        if(player.isPlaying())main.postDelayed(tick,2000);
+        if(player.isPlaying())main.postDelayed(tick,saver&&visiblePlayers==0?6000:2000);
     }
     static Player currentPlayer(){return active==null?null:active.player;}
     private void applyAudioPolicy() {
@@ -153,6 +200,7 @@ public final class PlaybackService extends MediaSessionService {
     @Override public void onDestroy() {
         save(false);
         main.removeCallbacks(tick);
+        chapterObserver=null;
         player.removeListener(progress);
         queue.release();
         power.release(this);

@@ -28,6 +28,12 @@ final class StreamBuffer extends DefaultLoadControl {
     private boolean allowExtra;
     private MediaPeriodId sampledPeriod;
     private long sampledAtMs,sampledPositionUs,sampledBufferUs;
+    private volatile boolean saver;
+    private MediaPeriodId measured,stalled;
+    private long sampleTime,edge,lastStall;
+    private int fastSamples,stalls;
+    private boolean loading,refilling;
+    void setSaver(boolean enabled){saver=enabled;}
 
     static StreamBuffer create(Context app) {
         ActivityManager device=app.getSystemService(ActivityManager.class);
@@ -42,7 +48,7 @@ final class StreamBuffer extends DefaultLoadControl {
     StreamBuffer(long heapBytes,BooleanSupplier unmetered,LongSupplier clock){
         // Let Media3 enforce its track-specific byte limit even for large 4K files.
         super(new DefaultAllocator(true,C.DEFAULT_BUFFER_SEGMENT_SIZE),60_000,90_000,
-                DEFAULT_BUFFER_FOR_PLAYBACK_MS,3500,DEFAULT_TARGET_BUFFER_BYTES,false,0,false);
+                DEFAULT_BUFFER_FOR_PLAYBACK_MS,7000,DEFAULT_TARGET_BUFFER_BYTES,false,0,false);
         this.unmetered=unmetered;
         this.clock=clock;
         extraLimit=Math.min(80L*MIB,heapBytes/4);
@@ -65,11 +71,31 @@ final class StreamBuffer extends DefaultLoadControl {
     }
 
     @Override public boolean shouldContinueLoading(Parameters p){
-        if(!super.shouldContinueLoading(p))return false;
+        if(!super.shouldContinueLoading(p)){loading=false;return false;}
+        long now=clock.getAsLong();
+        // Time the advancing edge of the buffer during active downloads. Idle
+        // time between bursts and jumps to another item aren't throughput.
+        long end=p.playbackPositionUs+p.bufferedDurationUs;
+        if(!loading||!p.mediaPeriodId.equals(measured)||end<edge){
+            if(!p.mediaPeriodId.equals(measured)||end<edge)fastSamples=0;
+            measured=p.mediaPeriodId;
+            sampleTime=now;
+            edge=end;
+            loading=true;
+        }else if(now-sampleTime>=2_000){
+            double speed=(end-edge)/((now-sampleTime)*1000d*p.playbackSpeed);
+            fastSamples=speed>=3?Math.min(3,fastSamples+1):0;
+            sampleTime=now;
+            edge=end;
+        }
         if(p.bufferedDurationUs>=NORMAL_US){
             // Only grow beyond the normal reserve if the connection and heap allow it.
-            if(!p.playWhenReady||getAllocator().getTotalBytesAllocated()>=extraLimit||!onDemand(p))return false;
-            long now=clock.getAsLong();
+            if(saver||!p.playWhenReady||getAllocator().getTotalBytesAllocated()>=extraLimit||!onDemand(p))return false;
+            if(fastSamples>=3&&p.bufferedDurationUs>=65_000_000L
+                    &&(!p.mediaPeriodId.equals(stalled)||now-lastStall>=60_000)){
+                loading=false;
+                return false;
+            }
             if(now>=nextNetworkCheck){
                 allowExtra=unmetered.getAsBoolean();
                 nextNetworkCheck=now+5000;
@@ -80,14 +106,27 @@ final class StreamBuffer extends DefaultLoadControl {
     }
 
     @Override public boolean shouldStartPlayback(Parameters p){
+        if(!p.rebuffering)refilling=false;
         if(super.shouldStartPlayback(p)){
+            refilling=false;
             sampledPeriod=null;
             return true;
         }
         long playoutUs=Util.getPlayoutDurationForMediaDuration(p.bufferedDurationUs,p.playbackSpeed);
         if(p.rebuffering){
-            // Save a little more after a real stall to prevent rapid stop/start cycles.
-            return playoutUs>=DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS*1000L&&!onDemand(p);
+            if(!onDemand(p))return playoutUs>=DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS*1000L;
+            long now=clock.getAsLong();
+            if(!refilling||!p.mediaPeriodId.equals(stalled)){
+                stalls=p.mediaPeriodId.equals(stalled)&&now-lastStall<60_000?Math.min(3,stalls+1):1;
+                stalled=p.mediaPeriodId;
+                lastStall=now;
+                fastSamples=0;
+                refilling=true;
+            }
+            long target=stalls==1?3_500_000L:stalls==2?5_000_000L:7_000_000L;
+            if(playoutUs<target)return false;
+            refilling=false;
+            return true;
         }
         if(!onDemand(p))return false;
         // Measure how quickly playable media arrives, not a nominal Wi-Fi speed.

@@ -40,10 +40,19 @@ public final class SettingsActivity extends Activity {
         option(options,CALL,"Play during calls","Android may mute the audio",Settings.MIX,true);
         line(options);
         option(options,"M5 5L16 12L5 19ZM19 5V19","Next episode",
-                "Open in Stremio or play the next download",Settings.NEXT,true);
+                "Continue in Drift or Stremio",Settings.NEXT,true);
+        line(options);
+        option(options,"M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12M12 7V12L15 14","Up next countdown",
+                "Wait 10 seconds when watching on screen",Settings.COUNTDOWN,true);
         line(options);
         option(options,"M3 6H17V16H3ZM7 20H21V10M8 9L12 11L8 13Z","Season pack autoplay",
                 "Try the same pack with the screen off",Settings.PACKS,true);
+        line(options);
+        option(options,"M5 7H19V17H5ZM2 9V15M22 9V15M10 12H14","Control feedback",
+                "Show actions and use light vibrations",Settings.TOUCH,true);
+        line(options);
+        option(options,"M2 7H19V17H2ZM22 10V14M11 9L8 12H13L10 15","Battery saver",
+                "Prefer up to 720p on adaptive streams and buffer less ahead",Settings.SAVER,true);
         page.addView(options,u.lp(MATCH,WRAP));
         u.gap(page,15);
         addon=Edition.settings(u,page);
@@ -113,6 +122,6 @@ public final class SettingsActivity extends Activity {
         parent.addView(row,u.lp(MATCH,WRAP));
     }
     private void help() {
-        u.info("Playing with "+getString(R.string.app_name),"In Stremio, select an external player in the playback settings, or use the external player icon while watching. Choose "+getString(R.string.app_name)+" when Android asks.\n\n"+Edition.HELP+"Go Home for a floating player. Lock your phone to keep listening. Drag sideways on the timeline to seek. Back closes the video.\n\nPlay during calls lets audio mix with other apps. Your device or call app can still mute media.\n\nNext episode checks for a matching download first. With Season pack autoplay enabled, Drift can also try the same Torrentio pack. An Auto button means the next episode can start while locked. Tap it to skip credits.\n\nOtherwise, Next episode asks Stremio to continue. You may need to choose a stream. Drift reports a Stremio video as watched when it ends or you leave at 90% or later. Stremio can only receive a result for the episode it started. Drift uses the show name or IMDb ID to check Stremio’s Cinemeta catalog. Turn off Next episode to stop these lookups.\n\nTo watch offline, tap the download arrow during playback. Direct video files can be saved. Live streams and playlists need a connection.");
+        u.info("Playing with "+getString(R.string.app_name),"In Stremio, select an external player in the playback settings, or use the external player icon while watching. Choose "+getString(R.string.app_name)+" when Android asks.\n\n"+Edition.HELP+"Go Home for a floating player. Lock your phone to keep listening. Drag sideways on the timeline to seek. Back closes the video. Full screen fills the display by cropping the edges. Tap Fit video to see the whole picture.\n\nDrift retries interrupted streams. For a consistently slow connection, choose a smaller file in Stremio. Battery saver reduces read-ahead and prefers 720p or lower where available.\n\nPlay during calls lets audio mix with other apps. Your device or call app can still mute media.\n\nNext episode checks for a matching download first. With Season pack autoplay enabled, Drift can also try the same Torrentio pack. An Auto button means the next episode can start while locked. Tap it to skip credits. On screen, use Play now or Cancel before the next episode. Skip intro and Skip credits appear for recognized chapters.\n\nOtherwise, Next episode asks Stremio to continue. You may need to choose a stream. Drift reports a Stremio video as watched when it ends or you leave at 90% or later. Stremio can only receive a result for the episode it started. Drift uses the show name or IMDb ID to check Stremio’s Cinemeta catalog. Turn off Next episode to stop these lookups.\n\nTo watch offline, tap the download arrow during playback. Direct video files can be saved. Live streams and playlists need a connection.");
     }
 }

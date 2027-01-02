@@ -20,6 +20,8 @@
     </style>
     <style name="VideoTheme" parent="AppTheme">
         <item name="android:windowBackground">#000000</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>
     </style>
 </resources>

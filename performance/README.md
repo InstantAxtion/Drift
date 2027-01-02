@@ -1,4 +1,26 @@
-# Drift Player 2.12 streaming tests
+# Drift Player streaming tests
+
+## Version 2.25 · weak connections
+
+Both editions use the same playback service. The tests below run in Robolectric with Media3. They do not measure phone battery use, a production TorBox endpoint or a carrier network.
+
+[StreamBufferTest](../app/src/test/java/app/drift/player/StreamBufferTest.java) models a fixed 4 Mbps file delivered at 3 Mbps, with 20 ms steps and enough memory for the reserve. At this speed neither version qualifies for fast startup. The previous policy refilled to 3.5 seconds after each stall. The new policy increases that target to 5 and then 7 seconds after repeated stalls.
+
+| Simulation | 2.24 pauses | 2.25 pauses | 2.24 waiting | 2.25 waiting |
+| --- | ---: | ---: | ---: | ---: |
+| First 210 seconds of wall time | 11 | 7 | 51.26 s | 57.92 s |
+| Complete 180-second video | 13 | 8 | 60.58 s | 60.94 s |
+
+Startup took 1.34 seconds in both versions. Waiting excludes startup. The fixed observation window can end while the player is building a reserve. Over the entire clip there were five fewer interruptions with similar total waiting. A smaller fixed file is a better option when the connection stays too slow.
+
+- A second simulation of the same bitrate on unmetered Wi-Fi started at 8 Mbps. Delivery fell to 1 Mbps from second 100 through second 180. The reserve reached 90 seconds before the dip and playback continued with zero stalls.
+- With a synthetic bandwidth estimate falling from 8 Mbps to 1 Mbps and 31 seconds of video buffered, the real Media3 track selector moved from a 4 Mbps rendition to 500 kbps. Once the estimate recovered, it stayed low with a 12-second reserve and upgraded at 16 seconds. This requires multiple renditions.
+- [EpisodeQueueTest](../app/src/test/java/app/drift/player/EpisodeQueueTest.java) serves a six-second synthetic WAV over loopback HTTP to ExoPlayer. The server deliberately closes a declared-length response halfway through, responds with HTTP 503 to the first retry, then accepts a range request. Both retries use the same nonzero byte offset. Playback reaches 6000 ms without a manual restart.
+- In a separate local run, we repeated the dropout with a six-second H.264 MP4 (640×360, 25 fps, no B-frames). The connection closed at byte 1,480,399 inside the sample starting at 3.04 seconds. The player retried at byte 1,480,399 twice, then reached 6000 ms. A headless renderer received all 150 samples at 40 ms intervals with no gaps or duplicates. This verifies delivery through the demuxer. Hardware decoding and screen rendering still depend on the phone.
+
+Run the current checks with `./gradlew :app:testStandardDebugUnitTest --tests '*StreamBufferTest' --tests '*EpisodeQueueTest' --tests '*ChapterIndexTest'`. The older benchmarks below record historical results.
+
+## Version 2.12 streaming tests
 
 Both editions share the same Media3 1.7.1 playback service. These checks compare its new loading policy with the stock DefaultLoadControl used in 2.11.
 

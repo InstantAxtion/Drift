@@ -141,6 +141,73 @@ public class EpisodeQueueTest {
         assertFalse(player.getPlayWhenReady());
         assertEquals(2,attempts.get());
     }
+    @Test public void foregroundCountdownHoldsUntilPlayNow()throws Exception{
+        start((context,source,hint,caller)->hint.number()==4?episode(5):null);
+        until(()->player.getMediaItemCount()==2);
+        player.setPauseAtEndOfMediaItems(true);
+        AtomicInteger reason=new AtomicInteger();
+        player.addListener(new Player.Listener(){
+            @Override public void onPlayWhenReadyChanged(boolean ready,int why){if(!ready)reason.set(why);}
+        });
+        player.play();
+        until(()->reason.get()==Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM);
+        assertEquals("initial",player.getCurrentMediaItem().mediaId);
+        assertFalse(player.getPlayWhenReady());
+        player.seekToNextMediaItem();
+        player.setPauseAtEndOfMediaItems(false);
+        player.play();
+        until(()->player.getPlaybackState()==Player.STATE_ENDED);
+        assertEquals("North.Shore.S01E05.mkv",player.getCurrentMediaItem().mediaMetadata.title);
+        assertEquals("playback_completion",queue.result("initial",WatchHistory.key(first)).getStringExtra("end_by"));
+    }
+    @Test @Config(sdk=33) public void brokenConnectionResumesAtByteOffsetAndPlaysToTheEnd() throws Exception {
+        player.release();
+        ChapterIndex chapters=new ChapterIndex(()->{});
+        var http=new DefaultHttpDataSource.Factory().setReadTimeoutMs(3000);
+        var media=new DefaultMediaSourceFactory(()->new StreamReader(http.createDataSource(),chapters))
+                .setLoadErrorHandlingPolicy(new StreamRecovery());
+        player=new ExoPlayer.Builder(app,(a,b,c,d,e)->new Renderer[]{new SilentRenderer()})
+                .setMediaSourceFactory(media).setLoadControl(StreamBuffer.create(app)).build();
+        seconds=6;
+        byte[] audio=silence();
+        List<Integer> offsets=new CopyOnWriteArrayList<>();
+        try(var server=new java.net.ServerSocket(0,2,java.net.InetAddress.getByName("127.0.0.1"))){
+            Thread sender=new Thread(()->{
+                while(!server.isClosed()){
+                    try(var socket=server.accept()){
+                        var input=new java.io.BufferedReader(new java.io.InputStreamReader(socket.getInputStream()));
+                        int start=0;
+                        String line;
+                        while((line=input.readLine())!=null&&!line.isEmpty()){
+                            if(line.toLowerCase(Locale.ROOT).startsWith("range: bytes="))
+                                start=Integer.parseInt(line.substring(13,line.indexOf('-')));
+                        }
+                        offsets.add(start);
+                        var out=socket.getOutputStream();
+                        if(offsets.size()==2){
+                            out.write("HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes());
+                            continue;
+                        }
+                        String status=start==0?"200 OK":"206 Partial Content\r\nContent-Range: bytes "+start+"-"+(audio.length-1)+"/"+audio.length;
+                        out.write(("HTTP/1.1 "+status+"\r\nContent-Type: audio/wav\r\nContent-Length: "+(audio.length-start)
+                                +"\r\nConnection: close\r\n\r\n").getBytes());
+                        out.write(audio,start,offsets.size()==1?48044:audio.length-start);
+                    }catch(IOException closed){return;}
+                }
+            });
+            sender.setDaemon(true);
+            sender.start();
+            player.setMediaItem(MediaItem.fromUri("http://127.0.0.1:"+server.getLocalPort()+"/episode.wav"));
+            player.prepare();
+            player.play();
+            until(()->player.getPlaybackState()==Player.STATE_ENDED);
+            System.out.println("HTTP dropout, 503 and recovery. Byte offsets "+offsets+", end "+player.getCurrentPosition()+" ms");
+            assertTrue(offsets.size()>=3);
+            assertTrue(offsets.get(1)>0);
+            assertEquals(offsets.get(1),offsets.get(2));
+            assertEquals(6000,player.getCurrentPosition());
+        }
+    }
     @Test public void lookupFailureDoesNotInterruptPlaybackOrContinuouslyRetry()throws Exception{
         start((context,source,hint,caller)->{throw new IOException();});
         until(()->attempts.get()==1);

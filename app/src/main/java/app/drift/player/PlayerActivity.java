@@ -7,6 +7,8 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Rect;
+import android.media.AudioManager;
 import android.os.*;
 import android.text.TextUtils;
 import android.util.Rational;
@@ -46,7 +48,20 @@ public final class PlayerActivity extends Activity {
     private final EpisodeQueue.Observer observer=this::nextReady;
     private NextEpisode next;
     private TextView nextButton;
+    private TextView fitButton;
+    private boolean fullscreen,fill;
+    private int priorOrientation=ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
     private boolean resumed;
+    private PlaybackOverlay overlay;
+    private final Handler ui=new Handler(Looper.getMainLooper());
+    private final Runnable chapters=this::updateChapter;
+    private final Runnable advanceAfterAlert=()->playNext(false);
+    private boolean heldAtEnd,cancelled,showResume;
+    private long lastAction=-1000;
+    private PictureInPictureParams pipParams;
+    private Rational pipRatio;
+    private Rect pipRect;
+    private boolean autoPip;
 
     private final Player.Listener listener=new Player.Listener() {
         @Override public void onEvents(Player player,Player.Events events) {
@@ -56,7 +71,28 @@ public final class PlayerActivity extends Activity {
                 findNext();
                 updateControlVisibility();
             }
-            if(events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED))checkCompletion();
+            if(events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED,Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                    Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,Player.EVENT_TIMELINE_CHANGED)){
+                if(owns(player)&&!opening)updatePlayback();
+                checkCompletion();
+            }
+        }
+        @Override public void onPlayWhenReadyChanged(boolean ready,int reason){
+            if(opening||closed||!owns(controller))return;
+            if(!ready&&reason==Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM&&queued()!=null)
+                heldAtEnd=true;
+            if(ready&&heldAtEnd)resetEnd();
+            if(reason==Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST&&manualAction()&&Edition.canResume())
+                overlay.show(ready?"Playing":"Paused",true);
+        }
+        @Override public void onPositionDiscontinuity(Player.PositionInfo from,Player.PositionInfo to,int reason){
+            if(opening||closed||reason!=Player.DISCONTINUITY_REASON_SEEK||!owns(controller))return;
+            resetEnd();
+            if(from.mediaItemIndex!=to.mediaItemIndex||!manualAction())return;
+            long delta=to.positionMs-from.positionMs;
+            overlay.show(Math.abs(Math.abs(delta)-10000)<300?(delta<0?"−10 s":"+10 s"):
+                    "Seek to "+WatchHistory.time(to.positionMs),true);
         }
         @Override public void onPlayerError(PlaybackException e) {
             clearNext();
@@ -88,6 +124,11 @@ public final class PlayerActivity extends Activity {
         u=new Ui(this);
         downloads=new VideoDownload(this);
         canPip=getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
+        if(state!=null){
+            fullscreen=state.getBoolean("fullscreen");
+            fill=state.getBoolean("fill");
+            priorOrientation=state.getInt("priorOrientation",priorOrientation);
+        }
         buildPlayer();
         if(!readIntent(getIntent(),state)) return;
         future=new MediaController.Builder(this,new SessionToken(this,new ComponentName(this,PlaybackService.class))).buildAsync();
@@ -144,6 +185,7 @@ public final class PlayerActivity extends Activity {
         if(readIntent(intent,null)&&started&&controller!=null) attach();
     }
     private void attach() {
+        boolean reconnect=source==null;
         if(started)video.setPlayer(controller);
         MediaItem current=controller.getCurrentMediaItem();
         follow(current);
@@ -160,13 +202,14 @@ public final class PlayerActivity extends Activity {
                 // an already playing stream at a stale external offset.
                 itemId=current.mediaId;
                 source=live.source;
-                if(Edition.canResume())controller.play();
+                if(Edition.canResume()&&!cancelled&&!overlay.counting())controller.play();
             } else {
                 source=history.restore(source);
                 controller.setMediaItem(source.item(itemId,getCallingPackage()),source.position);
                 controller.prepare();
                 controller.play();
             }
+            showResume=source.position>0;
         } else if(current==null) {
             finish();return;
         } else if(source==null||!current.mediaId.equals(itemId)) {
@@ -174,6 +217,7 @@ public final class PlayerActivity extends Activity {
             clearNext();
             itemId=current.mediaId;
             source=Source.from(current);
+            showResume=reconnect&&controller.getContentPosition()>0;
         }
         opening=false;
         if(returningEpisode()&&NextEpisode.stremio(getCallingPackage()))
@@ -182,6 +226,8 @@ public final class PlayerActivity extends Activity {
         download.setVisibility(source!=null&&Source.web(source.uri)?View.VISIBLE:View.GONE);
         if(controller.getPlayerError()!=null) listener.onPlayerError(controller.getPlayerError());
         sync();
+        if(resumed)registerWindow();
+        updatePlayback();
         findNext();
         updateControlVisibility();
         checkCompletion();
@@ -213,16 +259,26 @@ public final class PlayerActivity extends Activity {
 
     private void buildPlayer() {
         WindowCompat.setDecorFitsSystemWindows(getWindow(),false);
+        if(Build.VERSION.SDK_INT>=28){
+            WindowManager.LayoutParams layout=getWindow().getAttributes();
+            layout.layoutInDisplayCutoutMode=Build.VERSION.SDK_INT>=30?
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS:
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(layout);
+        }
+        FrameLayout root=new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
         FrameLayout frame=new FrameLayout(this);
-        frame.setBackgroundColor(Color.BLACK);
         video=new PlayerView(this);
+        View surface=video.getVideoSurfaceView();
+        if(surface!=null)surface.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->sync());
         video.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
         video.setShowPreviousButton(false);
         video.setShowNextButton(false);
         video.setShowSubtitleButton(true);
         video.setControllerShowTimeoutMs(3600);
-        video.setFullscreenButtonClickListener(fullscreen->setRequestedOrientation(fullscreen?
-                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+        video.setFullscreenButtonClickListener(this::setFullscreen);
+        video.setFullscreenButtonState(fullscreen);
         DefaultTimeBar bar=video.findViewById(androidx.media3.ui.R.id.exo_progress);
         if(bar!=null) {
             bar.setPlayedColor(ACCENT);
@@ -230,7 +286,8 @@ public final class PlayerActivity extends Activity {
             bar.setOnTouchListener(new SeekGesture(bar));
         }
         View controls=video.findViewById(androidx.media3.ui.R.id.exo_controller);
-        frame.addView(video,new FrameLayout.LayoutParams(MATCH,MATCH));
+        root.addView(video,new FrameLayout.LayoutParams(MATCH,MATCH));
+        root.addView(frame,new FrameLayout.LayoutParams(MATCH,MATCH));
         toolbar=u.row();
         u.pad(toolbar,5,5);
         toolbar.addView(u.tool("Close video",BACK,v->close()),u.lp(48,48));
@@ -250,6 +307,7 @@ public final class PlayerActivity extends Activity {
         nextButton.setVisibility(View.GONE);
         u.pad(nextButton,16,8);
         u.action(nextButton,ACCENT,24,v->{
+            overlay.show("Playing next",true);
             if(!advance(true)){
                 updateControlVisibility();
                 u.toast("The next episode isn’t available right now. Open it in Stremio.");
@@ -259,6 +317,22 @@ public final class PlayerActivity extends Activity {
         nextLayout.topMargin=u.d(64);
         nextLayout.setMarginEnd(u.d(14));
         frame.addView(nextButton,nextLayout);
+        fitButton=u.text("",14,WHITE,true);
+        fitButton.setGravity(Gravity.CENTER);
+        fitButton.setMinimumHeight(u.d(48));
+        u.pad(fitButton,16,8);
+        u.action(fitButton,0xe6102d50,24,v->{
+            fill=!fill;
+            resize(isInPictureInPictureMode());
+            overlay.show(fill?"Screen filled":"Full picture",true);
+        });
+        FrameLayout.LayoutParams fitLayout=new FrameLayout.LayoutParams(WRAP,WRAP,Gravity.START|Gravity.TOP);
+        fitLayout.topMargin=u.d(64);
+        fitLayout.setMarginStart(u.d(14));
+        frame.addView(fitButton,fitLayout);
+        fitButton.setVisibility(View.GONE);
+        resize(isInPictureInPictureMode());
+        overlay=new PlaybackOverlay(u,frame,()->playNext(false),()->playNext(true),this::cancelNext,this::skipChapter);
         video.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) state->{
             toolbar.setVisibility(isInPictureInPictureMode()?View.GONE:state);
             updateControlVisibility();
@@ -289,30 +363,58 @@ public final class PlayerActivity extends Activity {
         error.addView(actions);
         error.setVisibility(View.GONE);
         frame.addView(error,new FrameLayout.LayoutParams(MATCH,MATCH));
-        ViewCompat.setOnApplyWindowInsetsListener(frame,(view,insets)->{
+        ViewCompat.setOnApplyWindowInsetsListener(root,(view,insets)->{
             androidx.core.graphics.Insets cutout=insets.getInsets(WindowInsetsCompat.Type.displayCutout()|WindowInsetsCompat.Type.statusBars());
-            view.setPadding(cutout.left,cutout.top,cutout.right,cutout.bottom);
+            frame.setPadding(cutout.left,cutout.top,cutout.right,cutout.bottom);
             // Reserve the navigation edge even in immersive mode. Only move the
             // controls, so the video itself still fills the screen.
             if(controls!=null) {
-                int bottom=insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars()
-                        |WindowInsetsCompat.Type.mandatorySystemGestures()).bottom;
-                int clearance=Math.max(u.d(24),bottom)-cutout.bottom;
-                controls.setPadding(0,0,0,Math.max(0,clearance));
+                var nav=insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars()
+                        |WindowInsetsCompat.Type.mandatorySystemGestures());
+                controls.setPadding(Math.max(cutout.left,nav.left),0,Math.max(cutout.right,nav.right),
+                        Math.max(u.d(24),Math.max(nav.bottom,cutout.bottom)));
             }
             return insets;
         });
-        setContentView(frame);
+        setContentView(root);
         configureSystemBars();
     }
 
+    private void setFullscreen(boolean enabled){
+        if(enabled==fullscreen)return;
+        if(enabled)priorOrientation=getRequestedOrientation();
+        fullscreen=enabled;
+        fill=enabled;
+        video.setFullscreenButtonState(enabled);
+        resize(isInPictureInPictureMode());
+        setRequestedOrientation(enabled?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:priorOrientation);
+        updateControlVisibility();
+        configureSystemBars();
+    }
+    private void resize(boolean pip){
+        // A uniform crop keeps circles round, even on tall phones. Always fit
+        // the complete frame in the floating window and restore on return.
+        boolean landscape=getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;
+        video.setResizeMode(fill&&!pip&&(fullscreen||landscape)?
+                AspectRatioFrameLayout.RESIZE_MODE_ZOOM:AspectRatioFrameLayout.RESIZE_MODE_FIT);
+        fitButton.setText(fill?"Fit video":"Fill screen");
+    }
+    @Override public void onConfigurationChanged(Configuration config){
+        super.onConfigurationChanged(config);
+        if(video==null)return;
+        resize(isInPictureInPictureMode());
+        updateControlVisibility();
+        ViewCompat.requestApplyInsets(getWindow().getDecorView());
+    }
     private void configureSystemBars() {
         WindowInsetsControllerCompat bars=WindowCompat.getInsetsController(getWindow(),getWindow().getDecorView());
         // Keep Android’s call controls and incoming call indicator accessible.
+        bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         bars.hide(WindowInsetsCompat.Type.navigationBars());
         bars.show(WindowInsetsCompat.Type.statusBars());
     }
     private void problem(String message) {
+        overlay.clear();
         explanation.setText(message);
         error.setVisibility(View.VISIBLE);
         updateControlVisibility();
@@ -322,27 +424,96 @@ public final class PlayerActivity extends Activity {
         return controller!=null&&!closed&&controller.getPlayWhenReady()
                 &&controller.getPlaybackState()!=Player.STATE_ENDED&&controller.getPlaybackState()!=Player.STATE_IDLE;
     }
+    private boolean visible(){
+        return resumed&&started&&!closed&&!isInPictureInPictureMode()&&error.getVisibility()!=View.VISIBLE;
+    }
+    private boolean manualAction(){
+        return visible()&&SystemClock.uptimeMillis()-lastAction<650;
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent event){
+        if(event.getActionMasked()==MotionEvent.ACTION_UP)lastAction=SystemClock.uptimeMillis();
+        return super.dispatchTouchEvent(event);
+    }
+    @Override public boolean dispatchKeyEvent(KeyEvent event){
+        int key=event.getKeyCode();
+        if(event.getAction()==KeyEvent.ACTION_UP)lastAction=SystemClock.uptimeMillis();
+        boolean handled=super.dispatchKeyEvent(event);
+        if(visible()&&event.getAction()==KeyEvent.ACTION_UP&&
+                (key==KeyEvent.KEYCODE_VOLUME_UP||key==KeyEvent.KEYCODE_VOLUME_DOWN)){
+            AudioManager audio=getSystemService(AudioManager.class);
+            if(audio.getMode()==AudioManager.MODE_NORMAL){
+                int max=audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                if(max>0)overlay.show("Media volume "+Math.round(100f*audio.getStreamVolume(AudioManager.STREAM_MUSIC)/max)+"%",true);
+            }
+        }
+        return handled;
+    }
+    private void updatePlayback(){
+        if(!visible()||!owns(controller))return;
+        int state=controller.getPlaybackState();
+        if(showResume&&state==Player.STATE_READY){
+            showResume=false;
+            long position=controller.getContentPosition();
+            if(position>0)overlay.show("Resumed at "+WatchHistory.time(position),false);
+        }
+        overlay.waiting(state==Player.STATE_BUFFERING&&controller.getPlayWhenReady());
+        updateChapter();
+    }
+    private ChapterIndex.Cue chapter(){
+        if(!visible()||overlay.counting()||!owns(controller)||controller.getPlaybackState()!=Player.STATE_READY
+                ||controller.isCurrentMediaItemLive()||!controller.isCurrentMediaItemSeekable())return null;
+        return PlaybackOverlay.upcoming(PlaybackService.chapters(source),controller.getContentPosition(),controller.getContentDuration());
+    }
+    private void updateChapter(){
+        ui.removeCallbacks(chapters);
+        ChapterIndex.Cue cue=chapter();
+        if(cue==null){overlay.skip(null);return;}
+        long position=controller.getContentPosition();
+        boolean active=position>=cue.start();
+        overlay.skip(active?cue:null);
+        if(controller.isPlaying()){
+            long remaining=(active?cue.end():cue.start())-position;
+            ui.postDelayed(chapters,Math.max(50,(long)Math.ceil(remaining/controller.getPlaybackParameters().speed)));
+        }
+    }
+    private void skipChapter(){
+        ChapterIndex.Cue cue=chapter();
+        if(cue==null||cue.start()>controller.getContentPosition()){updateChapter();return;}
+        lastAction=-1000;
+        controller.seekTo(cue.end());
+        overlay.show(cue.credits()?"Credits skipped":"Intro skipped",true);
+        updateChapter();
+    }
     private PictureInPictureParams params() {
         VideoSize size=controller==null?VideoSize.UNKNOWN:controller.getVideoSize();
         float aspect=size.height==0?16/9f:size.width*size.pixelWidthHeightRatio/size.height;
         Rational ratio=new Rational(Math.round(Math.min(2.38f,Math.max(.42f,aspect))*1000),1000);
-        PictureInPictureParams.Builder p=new PictureInPictureParams.Builder().setAspectRatio(ratio);
-        android.graphics.Rect rect=new android.graphics.Rect();
+        Rect rect=new Rect();
         View surface=video.getVideoSurfaceView();
-        if(surface!=null&&surface.getGlobalVisibleRect(rect)) p.setSourceRectHint(rect);
-        if(Build.VERSION.SDK_INT>=31) p.setAutoEnterEnabled(playing()&&Settings.enabled(this,Settings.PIP));
+        if(surface!=null&&!surface.getGlobalVisibleRect(rect))rect.setEmpty();
+        boolean auto=playing()&&Settings.enabled(this,Settings.PIP);
+        if(pipParams!=null&&ratio.equals(pipRatio)&&rect.equals(pipRect)&&auto==autoPip)return pipParams;
+        pipRect=rect;
+        pipRatio=ratio;
+        autoPip=auto;
+        PictureInPictureParams.Builder p=new PictureInPictureParams.Builder().setAspectRatio(ratio);
+        if(!rect.isEmpty())p.setSourceRectHint(rect);
+        if(Build.VERSION.SDK_INT>=31)p.setAutoEnterEnabled(auto).setSeamlessResizeEnabled(true);
         return p.build();
     }
     private void sync() {
         video.setKeepScreenOn(playing());
-        if(canPip&&!isFinishing()&&!isDestroyed()) {
-            try {setPictureInPictureParams(params());}
-            catch(IllegalStateException|IllegalArgumentException ignored) {}
+        if(started&&canPip&&!isInPictureInPictureMode()&&!isFinishing()&&!isDestroyed()) {
+            try {
+                PictureInPictureParams updated=params();
+                if(updated!=pipParams){setPictureInPictureParams(updated);pipParams=updated;}
+            }
+            catch(IllegalStateException|IllegalArgumentException ignored) {pipParams=null;}
         }
     }
     private void floatVideo(boolean manual) {
         if(!canPip||isInPictureInPictureMode()||controller==null||isFinishing()) return;
-        try {if(enterPictureInPictureMode(params())) return;}
+        try {sync();if(pipParams!=null&&enterPictureInPictureMode(pipParams)) return;}
         catch(IllegalStateException|IllegalArgumentException ignored) {}
         if(manual) u.toast("Allow picture-in-picture for "+getString(R.string.app_name)+" in Android settings.");
     }
@@ -352,17 +523,25 @@ public final class PlayerActivity extends Activity {
     }
     @Override public void onPictureInPictureModeChanged(boolean pip, Configuration config) {
         super.onPictureInPictureModeChanged(pip,config);
+        resize(pip);
+        video.setKeepContentOnPlayerReset(pip);
         video.setUseController(!pip);
-        if(pip) {video.hideController();toolbar.setVisibility(View.GONE);}
-        else if(started) {configureSystemBars();video.showController();}
+        if(pip) {
+            video.hideController();toolbar.setVisibility(View.GONE);
+            if(owns(controller))PlaybackService.countdownWindow(false);
+            leaveWindow(true);
+        }
+        else if(started) {configureSystemBars();video.showController();if(resumed)registerWindow();sync();}
         updateControlVisibility();
     }
     private void updateControlVisibility(){
         boolean visible=started&&!isInPictureInPictureMode()&&toolbar.getVisibility()==View.VISIBLE
-                &&error.getVisibility()!=View.VISIBLE;
+                &&error.getVisibility()!=View.VISIBLE&&!overlay.counting();
         addon.controlsVisible(visible);
+        boolean landscape=getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;
+        fitButton.setVisibility(visible&&(fullscreen||landscape)?View.VISIBLE:View.GONE);
         Source queued=queued();
-        Episode target=queued!=null?Episode.identify(queued,null):next==null?null:next.episode();
+        Episode target=target(queued);
         if(target!=null){
             String label=getString(R.string.next_episode,target.season(),target.number());
             nextButton.setText(queued==null?label:"Auto · "+label);
@@ -383,15 +562,32 @@ public final class PlayerActivity extends Activity {
         resumed=true;
         if(!Settings.enabled(this,Settings.NEXT))clearNext();
         else findNext();
+        registerWindow();
         configureSystemBars();sync();
+    }
+    private void registerWindow(){
+        if(!visible()||!owns(controller))return;
+        PlaybackService.countdownWindow(true);
+        PlaybackService.observeChapters(chapters,true);
+        updatePlayback();
+    }
+    private void leaveWindow(boolean pip){
+        ui.removeCallbacks(chapters);
+        PlaybackService.observeChapters(chapters,false);
+        boolean continuePlay=overlay.counting()&&!isChangingConfigurations()&&
+                (pip||Settings.enabled(this,Settings.BACKGROUND));
+        overlay.clear();
+        if(continuePlay)playNext(false);
     }
     @Override protected void onPause(){
         resumed=false;
+        if(owns(controller))PlaybackService.countdownWindow(false);
         super.onPause();
     }
     @Override protected void onStop() {
         PlaybackService.checkpoint();
         started=false;
+        leaveWindow(false);
         PlaybackService.forgetNext(observer);
         addon.hide();
         video.onPause();
@@ -402,6 +598,9 @@ public final class PlayerActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
+        out.putBoolean("fullscreen",fullscreen);
+        out.putBoolean("fill",fill);
+        out.putInt("priorOrientation",priorOrientation);
         out.putString("resultKey",resultKey);
         out.putString("itemId",itemId);
         if(firstResult!=null)out.putParcelable("firstResult",firstResult);
@@ -411,7 +610,7 @@ public final class PlayerActivity extends Activity {
         super.onRequestPermissionsResult(request,permissions,results);
         if(!addon.handlePermission(request))downloads.permissionResult(request,results);
     }
-    @Override public void onBackPressed(){ close(); }
+    @Override public void onBackPressed(){ if(overlay.counting())cancelNext();else close(); }
     private boolean owns(Player player) {
         MediaItem item=player==null?null:player.getCurrentMediaItem();
         return item!=null&&item.mediaId.equals(itemId);
@@ -438,6 +637,10 @@ public final class PlayerActivity extends Activity {
         return EpisodeQueue.follows(itemId,item)?Source.from(item):null;
     }
     private void clearNext(){
+        resetEnd();
+        showResume=false;
+        overlay.clear();
+        ui.removeCallbacks(chapters);
         PlaybackService.forgetNext(observer);
         next=null;
         nextButton.setVisibility(View.GONE);
@@ -451,6 +654,33 @@ public final class PlayerActivity extends Activity {
                 ||!Settings.enabled(this,Settings.NEXT))return;
         next=found;
         updateControlVisibility();
+    }
+    private Episode target(Source queued){
+        return queued!=null?Episode.identify(queued,null):next==null?null:next.episode();
+    }
+    private void resetEnd(){
+        heldAtEnd=cancelled=false;
+        ui.removeCallbacks(advanceAfterAlert);
+        if(overlay.counting())overlay.clear();
+    }
+    private void cancelNext(){
+        resetEnd();
+        cancelled=true;
+        video.showController();
+        updateControlVisibility();
+        overlay.show("Autoplay cancelled",true);
+    }
+    private void playNext(boolean tapped){
+        ui.removeCallbacks(advanceAfterAlert);
+        if(closed||cancelled||!owns(controller)||isDestroyed()||isFinishing())return;
+        if(!Edition.canResume()){
+            ui.postDelayed(advanceAfterAlert,250);
+            return;
+        }
+        overlay.clear();
+        heldAtEnd=false;
+        if(tapped)overlay.show("Playing next",true);
+        if(!advance(tapped)&&(returningEpisode()||continuing()))close();
     }
     private boolean advance(boolean tapped){
         // Media3 can expose a temporary dynamic timeline when a controller
@@ -501,15 +731,25 @@ public final class PlayerActivity extends Activity {
     private void checkCompletion() {
         // Keep listening while stopped (screen off) and in PiP. Android delivers an
         // activity result only on finish, so do not wait for a final Back press.
-        if(opening||closed||isFinishing()||isDestroyed()||!owns(controller)
-                ||controller.getPlaybackState()!=Player.STATE_ENDED||controller.getPlayerError()!=null
+        if(opening||closed||cancelled||overlay.counting()||isFinishing()||isDestroyed()||!owns(controller)
+                ||(!heldAtEnd&&controller.getPlaybackState()!=Player.STATE_ENDED)||controller.getPlayerError()!=null
                 ||controller.isCurrentMediaItemLive()||controller.isCurrentMediaItemDynamic())return;
-        if(!advance(false)&&(returningEpisode()||continuing()))close();
+        Episode episode=target(queued());
+        if(episode!=null&&visible()&&Settings.enabled(this,Settings.COUNTDOWN)&&Settings.enabled(this,Settings.NEXT)
+                &&getSystemService(PowerManager.class).isInteractive()
+                &&!getSystemService(KeyguardManager.class).isKeyguardLocked()){
+            overlay.start(episode);
+            video.hideController();
+            updateControlVisibility();
+            return;
+        }
+        playNext(false);
     }
     /** True if the original Stremio window will process its own Next action. */
     private boolean close() {
         if(closed)return false;
         boolean nativeNext=false;
+        String receipt=null;
         closed=true;
         clearNext();
         PlaybackService.checkpoint();
@@ -526,11 +766,16 @@ public final class PlayerActivity extends Activity {
             if(target.continuing())target.rememberResult();
             boolean returning=target.returningEpisode();
             String caller=target.getCallingPackage();
+            if(target.firstResult!=null&&NextEpisode.stremio(caller)
+                    &&"playback_completion".equals(target.firstResult.getStringExtra("end_by")))
+                receipt="Watched result sent to Stremio for the first episode";
             if(target.firstResult==null&&(target.resultKey==null||returning)){
                 Intent result=PlaybackResult.create(position,player.getContentDuration(),
                         player.getPlaybackState(),finite,returning,caller);
                 if(PlaybackResult.canDeliver(this,caller,result)){
                     target.setResult(RESULT_OK,result);
+                    if(returning&&NextEpisode.stremio(caller)&&"playback_completion".equals(result.getStringExtra("end_by")))
+                        receipt="Watched result sent to Stremio";
                     nativeNext=returning&&"playback_completion".equals(result.getStringExtra("end_by"))
                             &&PlaybackResult.handlesNextOnCompletion(this,caller);
                 }
@@ -544,9 +789,11 @@ public final class PlayerActivity extends Activity {
             controller.clearMediaItems();
         }
         finish();
+        if(receipt!=null)Toast.makeText(getApplicationContext(),receipt,Toast.LENGTH_SHORT).show();
         return nativeNext;
     }
     @Override protected void onDestroy() {
+        PlaybackService.observeChapters(chapters,false);
         if(originalWindow.get()==this)originalWindow.clear();
         clearNext();
         if(controller!=null)controller.removeListener(listener);

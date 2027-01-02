@@ -2,6 +2,8 @@ package app.drift.player;
 
 /** Shared releases. Each edition includes its own history, newest first. */
 record ReleaseNote(String version,String title,String description) {
+    static final ReleaseNote V2_25=new ReleaseNote("2.25","Smoother playback",
+            "Drift adapts to slow connections and retries interrupted streams. Full screen now fills the display. Tap Fit video to see the edges. See where you resumed, skip labeled intros and credits and choose Play now or Cancel before the next episode. Drift confirms when it sends a watched result to Stremio. Settings includes battery saver and control feedback.");
     static final ReleaseNote V2_24=new ReleaseNote("2.24","Watched at 90%",
             "Drift reports an episode as watched when it ends or you leave at 90% or later. Reaching 90% never interrupts playback.");
     static final ReleaseNote V2_23=new ReleaseNote("2.23","Next episode and watched progress",

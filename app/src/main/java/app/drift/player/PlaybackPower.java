@@ -67,6 +67,12 @@ final class PlaybackPower extends BroadcastReceiver implements Player.Listener {
         audioOnly=skip;
         player.setTrackSelectionParameters(parameters(player.getTrackSelectionParameters(),skip));
     }
+    static TrackSelectionParameters saverParameters(TrackSelectionParameters current,boolean saver){
+        var builder=current.buildUpon();
+        if(saver)builder.setMaxVideoSize(1280,720);
+        else builder.clearVideoSizeConstraints();
+        return builder.build();
+    }
     static TrackSelectionParameters parameters(TrackSelectionParameters current,boolean skip){
         return current.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,skip)
                 .setAudioOffloadPreferences(skip?OFFLOAD:AudioOffloadPreferences.DEFAULT).build();

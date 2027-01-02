@@ -80,6 +80,10 @@ public class PowerTest {
         TrackSelectionParameters normal=new TrackSelectionParameters.Builder(app)
                 .setPreferredAudioLanguage("es").setPreferredTextLanguage("fr").build();
         var hidden=PlaybackPower.parameters(normal,true);
+        var saver=PlaybackPower.saverParameters(hidden,true);
+        assertEquals(1280,saver.maxVideoWidth);
+        assertEquals(720,saver.maxVideoHeight);
+        assertEquals(hidden,PlaybackPower.saverParameters(saver,false));
         assertTrue(hidden.disabledTrackTypes.contains(C.TRACK_TYPE_VIDEO));
         assertFalse(hidden.disabledTrackTypes.contains(C.TRACK_TYPE_AUDIO));
         assertEquals(AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED,hidden.audioOffloadPreferences.audioOffloadMode);

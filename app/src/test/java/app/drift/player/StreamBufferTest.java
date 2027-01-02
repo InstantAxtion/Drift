@@ -5,6 +5,9 @@ import androidx.media3.exoplayer.*;
 import androidx.media3.exoplayer.analytics.PlayerId;
 import androidx.media3.exoplayer.source.MediaSource.MediaPeriodId;
 import androidx.media3.exoplayer.source.SinglePeriodTimeline;
+import androidx.media3.exoplayer.source.chunk.MediaChunkIterator;
+import androidx.media3.exoplayer.trackselection.ExoTrackSelection;
+import androidx.media3.exoplayer.upstream.BandwidthMeter;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -93,6 +96,30 @@ public class StreamBufferTest {
         }
         assertEquals(0,checks.get());
     }
+    @Test public void repeatedUnderrunsIncreaseReserveUntilTheConnectionStabilizes(){
+        var load=drift(256*MIB);
+        load.onPrepared(id);
+        for(int goal:new int[]{3500,5000,7000,7000,3500}){
+            assertFalse(load.shouldStartPlayback(at(1000,goal-1,true)));
+            assertTrue(load.shouldStartPlayback(at(1000,goal,true)));
+            now+=now==30_000?60_001:10_000;
+        }
+        assertTrue(load.shouldContinueLoading(at(0,55_000,false)));
+        load.setSaver(true);
+        assertFalse(load.shouldContinueLoading(at(0,55_000,false)));
+        assertTrue(load.shouldContinueLoading(at(0,40_000,false)));
+        load.onReleased(id);
+    }
+    @Test public void sustainedFastDeliveryNeedsLessSpeculativeData(){
+        var load=drift(256*MIB);
+        load.onPrepared(id);
+        for(int i=0;i<4;i++){
+            now=2000L*i;
+            assertTrue(load.shouldContinueLoading(at(now,10_000L*i,false)));
+        }
+        assertFalse(load.shouldContinueLoading(at(7000,65_000,false)));
+        load.onReleased(id);
+    }
 
     private static class Playback {
         long startup=-1,stalls,waiting,maxBuffer;
@@ -103,31 +130,35 @@ public class StreamBufferTest {
     // Drive Media3's actual loading and playback decisions in 20 ms steps. The
     // simulated 4 Mbps episode fits in the memory budget even at 90 s ahead.
     private Playback simulate(DefaultLoadControl load,int initialMbps,boolean slowdown){
+        return simulate(load,initialMbps,slowdown,Long.MAX_VALUE);
+    }
+    private Playback simulate(DefaultLoadControl load,int initialMbps,boolean slowdown,long duration){
         Playback run=new Playback();
         load.onPrepared(id);
         long buffered=0,position=0;
         boolean playing=false;
-        for(now=0;now<210_000;now+=20){
+        for(now=0;now<(duration==Long.MAX_VALUE?210_000:600_000)&&position<duration;now+=20){
             int mbps=slowdown&&now>=100_000&&now<180_000?1:initialMbps;
             var p=at(position,buffered,run.startup>=0&&!playing);
             boolean reading=load.shouldContinueLoading(p);
-            if(!playing&&load.shouldStartPlayback(p)){
+            if(!playing&&(buffered>=duration-position||load.shouldStartPlayback(p))){
                 playing=true;
                 if(run.startup<0)run.startup=now;
             }
             if(playing&&buffered<20){playing=false;run.stalls++;}
             if(playing){buffered-=20;position+=20;}
             else if(run.startup>=0)run.waiting+=20;
-            if(reading)buffered+=20*mbps/4;
+            if(reading)buffered=Math.min(duration-position,buffered+20*mbps/4);
             run.maxBuffer=Math.max(run.maxBuffer,buffered);
         }
         load.onReleased(id);
+        if(duration!=Long.MAX_VALUE)assertEquals(duration,position);
         return run;
     }
     @Test public void compareAgainst211UnderTheSameDeliveryRates(){
         Playback old=simulate(new DefaultLoadControl(),8,true);
         Playback next=simulate(drift(256*MIB),8,true);
-        System.out.println("8 Mbps with an 80 s dip to 1 Mbps. 2.11 "+old+" | 2.12 "+next);
+        System.out.println("8 Mbps with an 80 s dip to 1 Mbps. 2.11 "+old+" | 2.25 "+next);
         assertTrue(next.startup<old.startup);
         assertTrue(old.stalls>0);
         assertEquals(0,next.stalls);
@@ -135,10 +166,54 @@ public class StreamBufferTest {
         for(int rate:new int[]{3,4,5,12}){
             Playback before=simulate(new DefaultLoadControl(),rate,false);
             Playback after=simulate(drift(256*MIB),rate,false);
-            System.out.println("Constant "+rate+" Mbps. 2.11 "+before+" | 2.12 "+after);
+            System.out.println("Constant "+rate+" Mbps. 2.11 "+before+" | 2.25 "+after);
             if(rate<6)assertEquals(before.startup,after.startup);
             assertTrue(after.stalls<=before.stalls);
             if(rate>=4)assertEquals(0,after.waiting);
+        }
+    }
+    @Test public void fewerInterruptionsWhenTheFixedQualityFileIsTooLarge(){
+        // At 0.75x delivery neither fast startup nor extra headroom can kick in.
+        // The earlier player used a fixed 3.5 s refill after every interruption.
+        var previous=new DefaultLoadControl.Builder().setBufferDurationsMs(
+                60_000,90_000,DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,3500).build();
+        Playback before=simulate(previous,3,false);
+        Playback after=simulate(drift(256*MIB),3,false);
+        System.out.println("3 Mbps for 210 s, 4 Mbps file. 2.24 "+before+" | 2.25 "+after);
+        assertEquals(before.startup,after.startup);
+        assertTrue(after.stalls<before.stalls);
+        // Same data deficit, up to one extra reserve buffered at the cutoff.
+        assertTrue(after.waiting<=before.waiting+7000);
+        before=simulate(previous,3,false,180_000);
+        after=simulate(drift(256*MIB),3,false,180_000);
+        System.out.println("180 s full video on 3 Mbps, 4 Mbps file. 2.24 "+before+" | 2.25 "+after);
+        assertTrue(after.stalls<before.stalls);
+        assertEquals(before.startup,after.startup);
+        assertTrue(Math.abs(after.waiting-before.waiting)<=7000);
+    }
+    private Format track(int bps){
+        return new Format.Builder().setSampleMimeType(MimeTypes.VIDEO_H264).setAverageBitrate(bps).build();
+    }
+    @Test public void adaptiveSelectionDropsEarlyAndWaitsForRecoveryBeforeUpgrading(){
+        var meter=new BandwidthMeter(){
+            long rate=8_000_000;
+            @Override public long getBitrateEstimate(){return rate;}
+            @Override public androidx.media3.datasource.TransferListener getTransferListener(){return null;}
+            @Override public void addEventListener(android.os.Handler h,EventListener listener){}
+            @Override public void removeEventListener(EventListener listener){}
+        };
+        var group=new TrackGroup(track(500_000),track(1_800_000),track(4_000_000));
+        var selection=PlaybackService.adaptiveTracks().createTrackSelections(
+                new ExoTrackSelection.Definition[]{new ExoTrackSelection.Definition(group,0,1,2)},meter,period,video)[0];
+        for(long[] step:new long[][]{
+                {8_000_000,0,4_000_000},
+                {1_000_000,31,500_000},
+                {8_000_000,12,500_000},
+                {8_000_000,16,4_000_000}}){
+            meter.rate=step[0];
+            selection.updateSelectedTrack(0,step[1]*1_000_000,C.TIME_UNSET,java.util.Collections.emptyList(),
+                    new MediaChunkIterator[]{MediaChunkIterator.EMPTY,MediaChunkIterator.EMPTY,MediaChunkIterator.EMPTY});
+            assertEquals(step[2],selection.getSelectedFormat().bitrate);
         }
     }
 }

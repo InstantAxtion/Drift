@@ -30,6 +30,14 @@ public class ResumePlaybackTest {
                 .putExtra("position",position);
     }
     private void idle(){shadowOf(Looper.getMainLooper()).idle();}
+    private void waitSeconds(int n){shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(n));}
+    private android.view.View find(PlayerActivity activity,String label){
+        var found=new java.util.ArrayList<android.view.View>();
+        activity.getWindow().getDecorView().findViewsWithText(found,label,
+                android.view.View.FIND_VIEWS_WITH_TEXT|android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        assertFalse(label,found.isEmpty());
+        return found.get(0);
+    }
     @Before public void bind(){
         service=Robolectric.buildService(PlaybackService.class).create();
         var instance=service.get();
@@ -93,6 +101,25 @@ public class ResumePlaybackTest {
             assertNull(shadowOf(screen.get()).getNextStartedActivity());
         }
     }
+    @Test public void queuedVideoHasNoCountdownHoldWhileBackgrounded(){
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0)).setup()){
+            idle();
+            String root=player.getCurrentMediaItem().mediaId;
+            Source file=new Source(Uri.parse("content://downloads/my_downloads/5"),"North Shore S01E05","video/mp4",0);
+            player.addMediaItem(file.item(root+"|5"));
+            idle();
+            var exo=(androidx.media3.exoplayer.ExoPlayer)player;
+            assertTrue(exo.getPauseAtEndOfMediaItems());
+            screen.pause().stop();
+            idle();
+            assertFalse(exo.getPauseAtEndOfMediaItems());
+            screen.restart().start().resume().visible();
+            idle();
+            assertTrue(exo.getPauseAtEndOfMediaItems());
+            screen.get().onPictureInPictureModeChanged(true,app.getResources().getConfiguration());
+            assertFalse(exo.getPauseAtEndOfMediaItems());
+        }
+    }
     @Test public void nextTapOnOriginalVideoOpensExactEpisodeAndReturnsPosition(){
         try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0).putExtra("return_result",true))){
             shadowOf(screen.get()).setCallingPackage(STREMIO);
@@ -146,7 +173,10 @@ public class ResumePlaybackTest {
             screen.get().nextReady(player.getCurrentMediaItem().mediaId,streamLink());
             playback.endEpisode();
             idle();
+            assertFalse(screen.get().isFinishing());
+            waitSeconds(10);
             assertTrue(screen.get().isFinishing());
+            assertEquals("Watched result sent to Stremio",org.robolectric.shadows.ShadowToast.getTextOfLatestToast());
             var result=shadowOf(screen.get());
             assertEquals("playback_completion",result.getResultIntent().getStringExtra("end_by"));
             assertEquals(2_000_000,result.getResultIntent().getLongExtra("extra_position",-1));
@@ -165,6 +195,40 @@ public class ResumePlaybackTest {
                 if(i==0)screen.pause().stop().restart().start().resume().visible();
             }
         }
+    }
+    @Test public void fullScreenUsesTheFullDisplayAndPipPreservesTheWholeFrame(){
+        try(var screen=Robolectric.buildActivity(PlayerActivity.class,episode("four",0)).setup()){
+            idle();
+            PlayerActivity activity=screen.get();
+            var full=activity.findViewById(androidx.media3.ui.R.id.exo_fullscreen);
+            androidx.media3.ui.AspectRatioFrameLayout content=activity.findViewById(androidx.media3.ui.R.id.exo_content_frame);
+            int original=activity.getRequestedOrientation();
+            assertTrue(full.performClick());
+            assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,activity.getRequestedOrientation());
+            content.setAspectRatio(16f/9);
+            measureVideo(content);
+            assertEquals(2400,content.getMeasuredWidth());
+            assertEquals(1350,content.getMeasuredHeight());
+            assertTrue(find(activity,"Fit video").performClick());
+            measureVideo(content);
+            assertEquals(1920,content.getMeasuredWidth());
+            assertEquals(1080,content.getMeasuredHeight());
+            assertTrue(find(activity,"Fill screen").performClick());
+            activity.onPictureInPictureModeChanged(true,app.getResources().getConfiguration());
+            measureVideo(content);
+            assertEquals(1920,content.getMeasuredWidth());
+            activity.onPictureInPictureModeChanged(false,app.getResources().getConfiguration());
+            measureVideo(content);
+            assertEquals(2400,content.getMeasuredWidth());
+            assertTrue(full.performClick());
+            measureVideo(content);
+            assertEquals(1920,content.getMeasuredWidth());
+            assertEquals(original,activity.getRequestedOrientation());
+        }
+    }
+    private void measureVideo(android.view.View content){
+        content.measure(android.view.View.MeasureSpec.makeMeasureSpec(2400,android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(1080,android.view.View.MeasureSpec.EXACTLY));
     }
 
     @Test public void backSavesExactPositionAndNewSessionIgnoresStaleHandoff(){
@@ -277,6 +341,7 @@ public class ResumePlaybackTest {
             var target=new NextEpisode(new Episode("north shore","tt1234567",0,1,5),link,false);
             activity.nextReady(mode.equals("stale")?"stale":player.getCurrentMediaItem().mediaId,target);
             switch(mode){
+                case "instant" -> Settings.preferences(app).edit().putBoolean(Settings.COUNTDOWN,false).apply();
                 case "disabled" -> Settings.preferences(app).edit().putBoolean(Settings.NEXT,false).apply();
                 case "hidden" -> screen.pause().stop();
                 case "locked" -> shadowOf(app.getSystemService(android.app.KeyguardManager.class)).setKeyguardLocked(true);
@@ -285,11 +350,29 @@ public class ResumePlaybackTest {
             if(mode.equals("manual"))activity.onBackPressed();
             else playback.endEpisode();
             idle();
+            if(mode.equals("normal")){
+                assertFalse(activity.isFinishing());
+                find(activity,"Playing in 10s");
+                waitSeconds(9);
+                find(activity,"Playing in 1s");
+                assertFalse(activity.isFinishing());
+                waitSeconds(1);
+            }else if(mode.equals("cancel")){
+                assertTrue(find(activity,"Cancel").performClick());
+                waitSeconds(11);
+                assertFalse(activity.isFinishing());
+                assertNull(shadowOf(activity).getNextStartedActivity());
+                activity.onBackPressed();
+            }else if(mode.equals("now")){
+                var play=find(activity,"Play now");
+                while(!play.isClickable())play=(android.view.View)play.getParent();
+                assertTrue(play.performClick());
+            }
             assertTrue(activity.isFinishing());
             var result=shadowOf(activity);
             assertEquals(mode.equals("manual")?"user":"playback_completion",result.getResultIntent().getStringExtra("end_by"));
             Intent started=result.getNextStartedActivity();
-            if(mode.equals("normal")){
+            if(mode.equals("normal")||mode.equals("instant")||mode.equals("now")){
                 assertNotNull(started);
                 assertEquals(link.getData(),started.getData());
                 assertEquals("com.stremio.one",started.getPackage());
@@ -298,6 +381,9 @@ public class ResumePlaybackTest {
         }
     }
     @Test public void nextEpisodeAtEndPreservesResult(){nextEpisode("normal");}
+    @Test public void countdownCanBeCancelled(){nextEpisode("cancel");}
+    @Test public void countdownCanBeBypassed(){nextEpisode("now");}
+    @Test public void countdownCanBeDisabled(){nextEpisode("instant");}
     @Test public void closingDoesNotOpenAnotherEpisode(){nextEpisode("manual");}
     @Test public void staleLookupIgnored(){nextEpisode("stale");}
     @Test public void disabledDoesNotAdvance(){nextEpisode("disabled");}
@@ -315,6 +401,7 @@ public class ResumePlaybackTest {
                     new NextEpisode(Episode.parse("North Shore S01E05"),play,true));
             playback.endEpisode();
             idle();
+            waitSeconds(10);
             assertFalse(screen.get().isFinishing());
             assertNull(shadowOf(screen.get()).getNextStartedActivity());
             assertEquals(next,player.getCurrentMediaItem().requestMetadata.mediaUri);
